@@ -28,15 +28,17 @@
       "enum": [
         "cedar",
         "marin",
-        "sage"
+        "sage",
+        "gleam"
       ],
       "enumColors": [
         "blue",
         "purple",
-        "gray"
+        "gray",
+        "green"
       ],
       "default": "cedar",
-      "description": "Built-in voice name for the live call. The only three the platform accepts."
+      "description": "Built-in voice name for the live call. cedar, marin and sage are the documented three; gleam comes from the GPT-Live set and may be refused."
     },
     "agent_model": {
       "type": "string",
@@ -88,6 +90,14 @@
     "tavus_replica_id": {
       "type": "string",
       "description": "Tavus replica id"
+    },
+    "drive_folder_id": {
+      "type": "string",
+      "description": "Id of her official Google Drive folder, the one place her working files live"
+    },
+    "drive_folder_url": {
+      "type": "string",
+      "description": "Link to that folder, so it can be opened from the console"
     },
     "status": {
       "type": "string",

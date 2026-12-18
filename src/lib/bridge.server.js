@@ -631,6 +631,36 @@ export async function runBridgeTool({ db, tool, args = {} }) {
     }
   }
 
+  if (tool === "drive_folder") {
+    const folderId = str(profile?.drive_folder_id, 120);
+    if (!folderId) return finish("failed", "Her Drive folder is not set on her profile yet", null);
+
+    const query = str(args.query, 120).toLowerCase();
+    const limit = clamp(args.limit, 20, 1, 40);
+    const { accessToken } = await db.connectors.getConnection("googledrive");
+    const res = await fetch(
+      `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(`'${folderId}' in parents and trashed = false`)}&fields=files(id,name,mimeType,modifiedTime,webViewLink)&orderBy=modifiedTime desc&pageSize=100`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+    if (!res.ok) throw new Error(`Google Drive ${res.status}`);
+    const body = await res.json().catch(() => ({}));
+
+    let files = Array.isArray(body.files) ? body.files : [];
+    if (query) files = files.filter((file) => String(file.name || "").toLowerCase().includes(query));
+    const rows = files.slice(0, limit).map((file) => ({
+      name: file.name,
+      type: file.mimeType,
+      modified: file.modifiedTime,
+      link: file.webViewLink,
+    }));
+
+    return finish(
+      "success",
+      `${rows.length} file${rows.length === 1 ? "" : "s"} in her folder${query ? ` matching “${query}”` : ""}`,
+      { count: rows.length, folder: profile?.drive_folder_url ?? null, files: rows },
+    );
+  }
+
   if (tool === "github_activity") {
     const asked = str(args.scope, 20);
     const scope = ["repos", "issues", "pulls", "commits"].includes(asked) ? asked : "repos";

@@ -403,6 +403,20 @@ export const BRIDGE_TOOLS = [
     },
   },
   {
+    name: "drive_folder",
+    kind: "read",
+    description:
+      "List what is in her official Google Drive folder — the one place the system's working files live. Filter by name when there are many.",
+    parameters: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Part of a file name to look for" },
+        limit: { type: "number", description: "How many files, 1-40. Default 20." },
+      },
+      required: [],
+    },
+  },
+  {
     name: "github_activity",
     kind: "read",
     description:

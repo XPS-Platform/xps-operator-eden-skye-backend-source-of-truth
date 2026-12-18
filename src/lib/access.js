@@ -11,8 +11,8 @@ export const GOOGLE_SURFACES = [
     account: "eden@strategicmindsai.com",
     mode: "shared",
     integration: "gmail",
-    abilities: ["read", "send", "trash"],
-    note: "Her own inbox. Delete means move to Trash — Google does not allow permanent deletion on this scope.",
+    abilities: [],
+    note: "Not connected — the consent was declined. She cannot read, send or trash mail until it is approved.",
   },
   {
     key: "googlecalendar",

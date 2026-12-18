@@ -195,6 +195,45 @@ export const BRIDGE_TOOLS = [
       required: [],
     },
   },
+  {
+    name: "list_calendar_events",
+    kind: "read",
+    description: "Read what is on the calendar over the next few days, soonest first.",
+    parameters: {
+      type: "object",
+      properties: { days: { type: "integer", description: "How many days ahead, 1-60. Defaults to 7" } },
+      required: [],
+    },
+  },
+  {
+    name: "create_calendar_event",
+    kind: "write",
+    description:
+      "Book an event on the calendar. Needs a title, a start and an end as ISO timestamps. Read it back to the owner before you book. Requires Act or Full autonomy.",
+    parameters: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        start: { type: "string", description: "ISO timestamp, e.g. 2026-12-19T15:00:00-05:00" },
+        end: { type: "string", description: "ISO timestamp, after the start" },
+        description: { type: "string" },
+        location: { type: "string" },
+        attendees: { type: "array", items: { type: "string" }, description: "Email addresses, up to 20" },
+      },
+      required: ["title", "start", "end"],
+    },
+  },
+  {
+    name: "delete_calendar_event",
+    kind: "delete",
+    description:
+      "Cancel an event by its id. Destructive: say out loud which event you are cancelling and who is on it before you call this. Requires Full autonomy.",
+    parameters: {
+      type: "object",
+      properties: { id: { type: "string", description: "Event id from list_calendar_events" } },
+      required: ["id"],
+    },
+  },
 ];
 
 export const BRIDGE_TOOL_NAMES = BRIDGE_TOOLS.map((tool) => tool.name);

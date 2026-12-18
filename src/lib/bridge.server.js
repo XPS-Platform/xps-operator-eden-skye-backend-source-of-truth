@@ -1,7 +1,9 @@
 import { BRIDGE_TOOLS } from "@/lib/bridge-tools";
 import { buildBriefing } from "@/lib/briefing.server";
+import { createCalendarEvent, deleteCalendarEvent, listCalendarEvents } from "@/lib/google.server";
 
 const WRITE_TOOLS = new Set(BRIDGE_TOOLS.filter((tool) => tool.kind === "write").map((tool) => tool.name));
+const DELETE_TOOLS = new Set(BRIDGE_TOOLS.filter((tool) => tool.kind === "delete").map((tool) => tool.name));
 const AUTONOMY_RANK = { suggest: 1, act: 2, full: 3 };
 
 const str = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
@@ -61,6 +63,9 @@ export async function runBridgeTool({ db, tool, args = {} }) {
     }
     if (WRITE_TOOLS.has(tool) && (AUTONOMY_RANK[profile.autonomy_level] ?? 2) < 2) {
       return finish("blocked", `Blocked ${tool} — autonomy is set to Suggest`, null);
+    }
+    if (DELETE_TOOLS.has(tool) && (AUTONOMY_RANK[profile.autonomy_level] ?? 2) < 3) {
+      return finish("blocked", `Blocked ${tool} — deleting needs Full autonomy`, null);
     }
   }
 
@@ -369,6 +374,60 @@ export async function runBridgeTool({ db, tool, args = {} }) {
       ].join("\n\n"),
     });
     return finish("success", `Read ${url}`, { url, summary: String(summary ?? "").slice(0, 2000) });
+  }
+
+  if (tool === "list_calendar_events") {
+    const days = clamp(args.days, 7, 1, 60);
+    try {
+      const events = await listCalendarEvents(db, days);
+      return finish("success", `Read ${events.length} event${events.length === 1 ? "" : "s"} over ${days} day${days === 1 ? "" : "s"}`, {
+        count: events.length,
+        days,
+        events,
+      });
+    } catch (error) {
+      return finish("failed", `Calendar unavailable: ${String(error?.message ?? error).slice(0, 160)}`, null);
+    }
+  }
+
+  if (tool === "create_calendar_event") {
+    const title = str(args.title ?? args.summary, 200);
+    const start = str(args.start, 60);
+    const end = str(args.end, 60);
+    if (!title || !start || !end) return finish("failed", "create_calendar_event needs a title, a start and an end", null);
+    const startsAt = new Date(start);
+    const endsAt = new Date(end);
+    if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime())) {
+      return finish("failed", "Those timestamps did not parse — use an ISO date", null);
+    }
+    if (endsAt <= startsAt) return finish("failed", "The end has to be after the start", null);
+    const attendees = Array.isArray(args.attendees)
+      ? args.attendees.map((email) => str(email, 200)).filter((email) => email.includes("@")).slice(0, 20)
+      : [];
+    try {
+      const event = await createCalendarEvent(db, {
+        title,
+        start: startsAt.toISOString(),
+        end: endsAt.toISOString(),
+        description: str(args.description, 2000),
+        location: str(args.location, 300),
+        attendees,
+      });
+      return finish("success", `Booked “${event.title}”`, event);
+    } catch (error) {
+      return finish("failed", `Could not book that: ${String(error?.message ?? error).slice(0, 160)}`, null);
+    }
+  }
+
+  if (tool === "delete_calendar_event") {
+    const id = str(args.id, 300);
+    if (!id) return finish("failed", "delete_calendar_event needs an event id", null);
+    try {
+      const removed = await deleteCalendarEvent(db, id);
+      return finish("success", `Cancelled event ${id}`, removed);
+    } catch (error) {
+      return finish("failed", `Could not cancel that: ${String(error?.message ?? error).slice(0, 160)}`, null);
+    }
   }
 
   return finish("failed", `“${tool}” is not wired yet`, null);

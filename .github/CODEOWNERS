@@ -1,0 +1,11 @@
+# Every change needs review from the owning account.
+# Replace @xps-platform with the GitHub org or user that owns this repository
+# if the handle differs — an unknown handle only warns, it does not block.
+
+* @xps-platform
+
+# Server code, secrets usage and the data model get the same owner explicitly.
+/src/lib/*.server.js   @xps-platform
+/src/routes/api/       @xps-platform
+/base44/               @xps-platform
+/.github/              @xps-platform

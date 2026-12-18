@@ -1,0 +1,44 @@
+# Copy this file to .github/workflows/ci.yml in the repository
+#
+# The app's GitHub sync connection is not allowed to create or edit files under
+# .github/workflows/, so this lives here as a reference. Copy it into
+# .github/workflows/ci.yml on the repository side (or paste it in the GitHub web
+# editor) and commit it there.
+#
+# It runs lint only. The app itself is built and hosted by Base44, whose Vite
+# plugin is not available in GitHub Actions, so `npm run build` would fail here
+# while passing on the platform.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint

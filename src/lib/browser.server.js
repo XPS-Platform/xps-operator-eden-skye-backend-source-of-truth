@@ -1,5 +1,3 @@
-import { Stagehand } from "@browserbasehq/stagehand";
-
 const str = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
 // One remote browser per run, closed in the finally whatever happens. Used only
@@ -10,6 +8,9 @@ export async function browseWithCloudBrowser({ db, url, instruction }) {
   const step = str(instruction, 500);
 
   const service = db.asServiceRole ?? db;
+  // Loaded only when a browser run is actually asked for: the driver is Node-only and
+  // must never sit in the app's main bundle.
+  const { Stagehand } = await import("@browserbasehq/stagehand");
   const session = await service.browser.getSession();
   let stagehand;
   try {

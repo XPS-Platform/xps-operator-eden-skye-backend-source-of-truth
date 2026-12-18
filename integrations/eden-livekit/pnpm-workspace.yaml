@@ -1,0 +1,8 @@
+packages:
+  - .
+minimumReleaseAge: 10080
+saveExact: true
+allowBuilds:
+  '@livekit/local-inference': true
+overrides:
+  '@opentelemetry/api': 1.9.0

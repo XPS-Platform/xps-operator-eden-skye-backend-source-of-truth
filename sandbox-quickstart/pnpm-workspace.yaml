@@ -1,0 +1,7 @@
+packages:
+  - '.'
+
+# Match the repository's seven-day dependency release cooldown.
+minimumReleaseAge: 10080
+allowBuilds:
+  esbuild: true

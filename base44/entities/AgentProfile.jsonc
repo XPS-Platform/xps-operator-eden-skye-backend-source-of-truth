@@ -1,7 +1,7 @@
 {
   "name": "AgentProfile",
   "type": "object",
-  "description": "The operating profile of the Tavus persona: who she is, how far she may act, and which bridge tools she may use.",
+  "description": "The operating profile of the Tavus persona: who she is, how far she may act, which bridge tools she may use, and how her live voice sounds.",
   "properties": {
     "name": {
       "type": "string",
@@ -22,6 +22,42 @@
     "system_instructions": {
       "type": "string",
       "description": "Her standing operating instructions"
+    },
+    "voice": {
+      "type": "string",
+      "enum": [
+        "cedar",
+        "marin",
+        "sage"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "gray"
+      ],
+      "default": "cedar",
+      "description": "Built-in voice name for the live call. The only three the platform accepts."
+    },
+    "agent_model": {
+      "type": "string",
+      "enum": [
+        "gpt-6.1-sol",
+        "default"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ],
+      "default": "gpt-6.1-sol",
+      "description": "Model behind her live answers. gpt-6.1-sol is the documented choice for multi-step work."
+    },
+    "voice_instructions": {
+      "type": "string",
+      "description": "How she sounds and opens the live call. Empty means the built-in persona."
+    },
+    "agent_instructions": {
+      "type": "string",
+      "description": "How the live agent answers and which tool answers what. Empty means the built-in mapping."
     },
     "autonomy_level": {
       "type": "string",

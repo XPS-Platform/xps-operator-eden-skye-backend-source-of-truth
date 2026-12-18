@@ -1,0 +1,93 @@
+{
+  "name": "AgentAction",
+  "type": "object",
+  "description": "One logged action the agent took through the bridge, or one that was refused.",
+  "properties": {
+    "tool": {
+      "type": "string",
+      "description": "Bridge tool that was called"
+    },
+    "summary": {
+      "type": "string",
+      "description": "Plain-language description of what happened"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "success",
+        "blocked",
+        "failed"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ],
+      "default": "success"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "tavus",
+        "mcp",
+        "console"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "gray"
+      ],
+      "default": "tavus"
+    },
+    "detail": {
+      "type": "string",
+      "description": "Arguments or error detail"
+    },
+    "duration_ms": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "tool",
+    "summary"
+  ],
+  "rls": {
+    "create": {},
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

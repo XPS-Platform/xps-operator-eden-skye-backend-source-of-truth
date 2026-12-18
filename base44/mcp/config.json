@@ -1,0 +1,49 @@
+{
+  "auth": "oauth",
+  "tools": {
+    "functions": [
+      {
+        "name": "agent_brief",
+        "title": "Load agent brief",
+        "description": "Load the operator's agent profile: her instructions, autonomy level, skills and workspace counts. Call this first so you act as her.",
+        "input_schema": { "type": "object", "properties": {}, "required": [] },
+        "handler": "/api/mcp/agent-brief",
+        "method": "get",
+        "annotations": { "read_only_hint": true, "destructive_hint": false, "idempotent_hint": true }
+      },
+      {
+        "name": "list_templates",
+        "title": "Search templates",
+        "description": "Search the operator's saved templates by keyword, category or tag. Returns summaries without the template body.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "q": { "type": "string", "description": "Keyword to match in name, description, category or tags" },
+            "category": { "type": "string", "description": "Exact category name" },
+            "limit": { "type": "integer", "description": "1-100, defaults to 20" }
+          },
+          "required": []
+        },
+        "handler": "/api/mcp/list-templates",
+        "method": "get",
+        "annotations": { "read_only_hint": true, "destructive_hint": false, "idempotent_hint": true }
+      },
+      {
+        "name": "draft_template",
+        "title": "Draft a template",
+        "description": "Write a new reusable template from a short brief. Returns a draft only; it is not saved until it is created.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "brief": { "type": "string", "description": "What the template is for and who it is for" },
+            "category": { "type": "string", "description": "Optional category to file it under" }
+          },
+          "required": ["brief"]
+        },
+        "handler": "/api/mcp/draft-template",
+        "method": "post",
+        "annotations": { "read_only_hint": false, "destructive_hint": false, "idempotent_hint": false }
+      }
+    ]
+  }
+}

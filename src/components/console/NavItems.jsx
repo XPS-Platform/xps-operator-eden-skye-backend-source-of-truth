@@ -1,0 +1,31 @@
+import { Link } from "@tanstack/react-router";
+import { Activity as ActivityIcon, Bot as BotIcon, Boxes, LayoutDashboard, Layers, Plug } from "lucide-react";
+
+export const NAV_ITEMS = [
+  { to: "/", label: "Control room", icon: LayoutDashboard },
+  { to: "/templates", label: "Templates", icon: Layers },
+  { to: "/apps", label: "Apps", icon: Boxes },
+  { to: "/agent", label: "Agent", icon: BotIcon },
+  { to: "/activity", label: "Activity", icon: ActivityIcon },
+  { to: "/connect", label: "Connect", icon: Plug },
+];
+
+export default function NavItems({ onNavigate }) {
+  return (
+    <nav className="flex flex-col gap-1">
+      {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+        <Link
+          key={to}
+          to={to}
+          onClick={onNavigate}
+          activeOptions={{ exact: to === "/" }}
+          className="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-white/[0.045] hover:text-foreground"
+          activeProps={{ className: "bg-white/[0.07] text-foreground" }}
+        >
+          <Icon className="h-4 w-4 shrink-0 transition-transform group-hover:-translate-y-px" strokeWidth={1.9} />
+          <span>{label}</span>
+        </Link>
+      ))}
+    </nav>
+  );
+}

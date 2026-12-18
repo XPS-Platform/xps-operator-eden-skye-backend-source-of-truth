@@ -1,0 +1,64 @@
+import { useQuery } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
+
+const page = async (entity, options) => {
+  const result = await entity.filter({}, options);
+  return result.items ?? [];
+};
+
+export const useAgentProfile = () =>
+  useQuery({
+    queryKey: ["agent-profile"],
+    queryFn: async () => {
+      const items = await page(base44.entities.AgentProfile, { sort: "-created_date", limit: 1 });
+      return items[0] ?? null;
+    },
+  });
+
+export const useSkills = () =>
+  useQuery({
+    queryKey: ["skills"],
+    queryFn: () => page(base44.entities.Skill, { sort: "created_date", limit: 100 }),
+  });
+
+export const useTemplates = () =>
+  useQuery({
+    queryKey: ["templates"],
+    queryFn: () => page(base44.entities.Template, { sort: "-updated_date", limit: 200 }),
+  });
+
+export const useApps = () =>
+  useQuery({
+    queryKey: ["apps"],
+    queryFn: () => page(base44.entities.AppCatalog, { sort: "-updated_date", limit: 200 }),
+  });
+
+export const useActions = (limit = 60) =>
+  useQuery({
+    queryKey: ["actions", limit],
+    queryFn: () => page(base44.entities.AgentAction, { sort: "-created_date", limit }),
+  });
+
+export const useWorkspaceStats = () =>
+  useQuery({
+    queryKey: ["workspace-stats"],
+    queryFn: async () => {
+      const [templates, apps, actions] = await Promise.all([
+        base44.entities.Template.count({}),
+        base44.entities.AppCatalog.count({}),
+        page(base44.entities.AgentAction, { sort: "-created_date", limit: 200 }),
+      ]);
+      const blocked = actions.filter((action) => action.status === "blocked").length;
+      const failed = actions.filter((action) => action.status === "failed").length;
+      const succeeded = actions.filter((action) => action.status === "success").length;
+      const total = actions.length;
+      return {
+        templates,
+        apps,
+        actions: total,
+        blocked,
+        failed,
+        successRate: total ? Math.round((succeeded / total) * 100) : 100,
+      };
+    },
+  });

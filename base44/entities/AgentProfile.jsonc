@@ -1,0 +1,111 @@
+{
+  "name": "AgentProfile",
+  "type": "object",
+  "description": "The operating profile of the Tavus persona: who she is, how far she may act, and which bridge tools she may use.",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Display name of the agent"
+    },
+    "initials": {
+      "type": "string",
+      "description": "Two-letter monogram for the avatar"
+    },
+    "role": {
+      "type": "string",
+      "description": "One-line role, e.g. Chief of staff"
+    },
+    "greeting": {
+      "type": "string",
+      "description": "How she opens a session"
+    },
+    "system_instructions": {
+      "type": "string",
+      "description": "Her standing operating instructions"
+    },
+    "autonomy_level": {
+      "type": "string",
+      "enum": [
+        "suggest",
+        "act",
+        "full"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "green"
+      ],
+      "default": "act",
+      "description": "Suggest = read only, Act = read and write, Full = everything"
+    },
+    "enabled_tools": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Bridge tools she may call. Empty means all tools."
+    },
+    "tavus_persona_id": {
+      "type": "string",
+      "description": "Tavus persona id"
+    },
+    "tavus_replica_id": {
+      "type": "string",
+      "description": "Tavus replica id"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "paused"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ],
+      "default": "active"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "create": {},
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

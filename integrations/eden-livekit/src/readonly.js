@@ -92,7 +92,10 @@ export function createReadonlyClient({ baseUrl, grant, resolveCallerAccess, asse
       const result = safeSummary(tool, await limitedJson(response));
       signal?.throwIfAborted();
       assertRoom();
-      validateCallerAccess(grant, access);
+      const currentAccess = validateCallerAccess(grant, await resolveCallerAccess({ grant, signal: requestSignal }));
+      requestSignal.throwIfAborted();
+      assertRoom();
+      if (!currentAccess.tools.includes(tool)) throw new Error('Read tool scope was revoked');
       return result;
     },
   };

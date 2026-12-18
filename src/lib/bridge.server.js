@@ -9,7 +9,6 @@ import {
   sendEmail,
   trashEmail,
 } from "@/lib/google.server";
-import { checkDomain, listDomains, purchaseDomain, setDnsRecords } from "@/lib/godaddy.server";
 import { placeCall, sendSms } from "@/lib/twilio.server";
 
 const WRITE_TOOLS = new Set(BRIDGE_TOOLS.filter((tool) => tool.kind === "write").map((tool) => tool.name));
@@ -386,70 +385,6 @@ export async function runBridgeTool({ db, tool, args = {} }) {
       ].join("\n\n"),
     });
     return finish("success", `Read ${url}`, { url, summary: String(summary ?? "").slice(0, 2000) });
-  }
-
-  if (tool === "check_domain") {
-    const domain = str(args.domain, 200).toLowerCase();
-    if (!domain) return finish("failed", "check_domain needs a domain name", null);
-    try {
-      const result = await checkDomain(domain);
-      return finish(
-        "success",
-        result.available ? `${result.domain} is free — ${result.price ?? "price on request"} ${result.currency}` : `${result.domain} is taken`,
-        result,
-      );
-    } catch (error) {
-      return finish("failed", `Could not check that domain: ${String(error?.message ?? error).slice(0, 160)}`, null);
-    }
-  }
-
-  if (tool === "list_domains") {
-    try {
-      const domains = await listDomains();
-      return finish("success", `Loaded ${domains.length} domain${domains.length === 1 ? "" : "s"}`, {
-        count: domains.length,
-        domains,
-      });
-    } catch (error) {
-      return finish("failed", `Could not list domains: ${String(error?.message ?? error).slice(0, 160)}`, null);
-    }
-  }
-
-  if (tool === "buy_domain") {
-    if ((profile?.autonomy_level ?? "act") !== "full") {
-      return finish("blocked", "Buying a domain needs Full autonomy — it spends real money", null);
-    }
-    const domain = str(args.domain, 200).toLowerCase();
-    const contact = args.contact && typeof args.contact === "object" ? args.contact : null;
-    if (!domain) return finish("failed", "buy_domain needs a domain", null);
-    if (!contact?.email) return finish("failed", "buy_domain needs the registrant contact, including an email", null);
-    try {
-      const bought = await purchaseDomain({
-        domain,
-        years: clamp(args.years, 1, 1, 10),
-        contact,
-        privacy: Boolean(args.privacy),
-      });
-      return finish("success", `Bought ${domain}`, bought);
-    } catch (error) {
-      return finish("failed", `Could not buy that domain: ${String(error?.message ?? error).slice(0, 200)}`, null);
-    }
-  }
-
-  if (tool === "point_domain") {
-    const domain = str(args.domain, 200).toLowerCase();
-    const records = Array.isArray(args.records) ? args.records.slice(0, 20) : [];
-    if (!domain || !records.length) return finish("failed", "point_domain needs a domain and at least one record", null);
-    try {
-      const applied = await setDnsRecords({ domain, records });
-      return finish(
-        "success",
-        `Set ${applied.applied.length} DNS record${applied.applied.length === 1 ? "" : "s"} on ${domain}`,
-        applied,
-      );
-    } catch (error) {
-      return finish("failed", `Could not set those records: ${String(error?.message ?? error).slice(0, 160)}`, null);
-    }
   }
 
   if (tool === "save_briefing") {

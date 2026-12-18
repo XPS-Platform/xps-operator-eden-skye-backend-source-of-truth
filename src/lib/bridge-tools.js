@@ -385,68 +385,6 @@ export const BRIDGE_TOOLS = [
       required: [],
     },
   },
-  {
-    name: "check_domain",
-    kind: "read",
-    description: "Check whether a domain name is free and what it costs, before anyone buys anything.",
-    parameters: {
-      type: "object",
-      properties: { domain: { type: "string", description: "e.g. xtremepolishingsystems.com" } },
-      required: ["domain"],
-    },
-  },
-  {
-    name: "list_domains",
-    kind: "read",
-    description: "List the domains already owned in the GoDaddy account, with expiry and auto-renew.",
-    parameters: { type: "object", properties: {}, required: [] },
-  },
-  {
-    name: "buy_domain",
-    kind: "write",
-    description:
-      "Buy a free domain. This spends real money, so read the name and price back to the owner and get a clear yes first. Requires Full autonomy.",
-    parameters: {
-      type: "object",
-      properties: {
-        domain: { type: "string" },
-        years: { type: "integer", description: "1-10, defaults to 1" },
-        privacy: { type: "boolean", description: "Add domain privacy if the owner wants it" },
-        contact: {
-          type: "object",
-          description: "Registrant contact: nameFirst, nameLast, email, phone, and addressMailing with address1, city, state, postalCode, country.",
-        },
-      },
-      required: ["domain", "contact"],
-    },
-  },
-  {
-    name: "point_domain",
-    kind: "write",
-    description:
-      "Set DNS records on a GoDaddy domain so it points at the app. Use the exact records the app's Domains page shows. This replaces every record of the same type and name.",
-    parameters: {
-      type: "object",
-      properties: {
-        domain: { type: "string" },
-        records: {
-          type: "array",
-          description: "Up to 20 records",
-          items: {
-            type: "object",
-            properties: {
-              type: { type: "string", description: "A, CNAME, TXT or MX" },
-              name: { type: "string", description: "@ for the root, or a subdomain" },
-              data: { type: "string" },
-              ttl: { type: "integer" },
-            },
-            required: ["type", "name", "data"],
-          },
-        },
-      },
-      required: ["domain", "records"],
-    },
-  },
 ];
 
 export const BRIDGE_TOOL_NAMES = BRIDGE_TOOLS.map((tool) => tool.name);

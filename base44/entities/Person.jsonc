@@ -1,0 +1,79 @@
+{
+  "name": "Person",
+  "type": "object",
+  "description": "The authoritative directory of everyone allowed in, and which tenant they belong to. Managed by an admin only, so a sign-in can never grant itself a role.",
+  "properties": {
+    "display_name": {
+      "type": "string"
+    },
+    "emails": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Every address this person signs in with"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "owner",
+        "admin",
+        "member",
+        "guest"
+      ],
+      "enumColors": [
+        "purple",
+        "blue",
+        "green",
+        "gray"
+      ],
+      "default": "member"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "Which tenant they belong to"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "invited",
+        "blocked"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ],
+      "default": "active"
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "display_name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

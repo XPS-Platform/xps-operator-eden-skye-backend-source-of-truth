@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Loader2, Trash2 } from "lucide-react";
+import { Loader2, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -8,23 +8,24 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-const list = (value) => (Array.isArray(value) ? value.join(", ") : "");
-const toArray = (value) => value.split(",").map((item) => item.trim()).filter(Boolean);
+const split = (value) => (Array.isArray(value) ? value : []);
 
 export default function OwnerCard({ memory, onChanged }) {
   const [form, setForm] = useState(null);
+  const [draftEmail, setDraftEmail] = useState("");
 
   useEffect(() => {
     setForm({
       display_name: memory.display_name ?? "",
       role: memory.role ?? "",
-      aliases: list(memory.aliases),
-      emails: list(memory.emails),
-      phones: list(memory.phones),
+      aliases: (memory.aliases ?? []).join(", "),
+      emails: split(memory.emails),
+      phones: (memory.phones ?? []).join(", "),
       preferences: memory.preferences ?? "",
       never_do: memory.never_do ?? "",
       notes: memory.notes ?? "",
     });
+    setDraftEmail("");
   }, [memory]);
 
   const save = useMutation({
@@ -32,9 +33,9 @@ export default function OwnerCard({ memory, onChanged }) {
       base44.entities.Memory.update(memory.id, {
         display_name: form.display_name.trim() || "Owner",
         role: form.role.trim(),
-        aliases: toArray(form.aliases),
-        emails: toArray(form.emails),
-        phones: toArray(form.phones),
+        aliases: form.aliases.split(",").map((item) => item.trim()).filter(Boolean),
+        emails: form.emails,
+        phones: form.phones.split(",").map((item) => item.trim()).filter(Boolean),
         preferences: form.preferences,
         never_do: form.never_do,
         notes: form.notes,
@@ -57,6 +58,23 @@ export default function OwnerCard({ memory, onChanged }) {
   if (!form) return null;
 
   const set = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
+
+  const addEmail = () => {
+    const value = draftEmail.trim().toLowerCase();
+    if (!value) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      toast.error("That does not look like an email address");
+      return;
+    }
+    if (form.emails.includes(value)) {
+      toast.error("That address is already on the list");
+      return;
+    }
+    setForm((prev) => ({ ...prev, emails: [...prev.emails, value] }));
+    setDraftEmail("");
+  };
+
+  const dropEmail = (value) => setForm((prev) => ({ ...prev, emails: prev.emails.filter((item) => item !== value) }));
 
   return (
     <div className="p-5">
@@ -86,9 +104,51 @@ export default function OwnerCard({ memory, onChanged }) {
           </div>
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor={`emails-${memory.id}`}>Emails she should recognise</Label>
-          <Input id={`emails-${memory.id}`} value={form.emails} onChange={set("emails")} placeholder="chris@example.com, chris@work.com" />
+        <div className="space-y-2">
+          <Label htmlFor={`email-${memory.id}`}>Addresses she recognises</Label>
+          <div className="flex flex-wrap gap-1.5">
+            {form.emails.map((email) => (
+              <span
+                key={email}
+                className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/[0.08] py-1 pl-2.5 pr-1.5 font-mono text-[10.5px] text-primary"
+              >
+                {email}
+                <button
+                  type="button"
+                  onClick={() => dropEmail(email)}
+                  aria-label={`Remove ${email}`}
+                  className="rounded-full p-0.5 transition-colors hover:bg-primary/20"
+                >
+                  <X className="h-2.5 w-2.5" />
+                </button>
+              </span>
+            ))}
+            {!form.emails.length ? (
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-amber-300">none yet</span>
+            ) : null}
+          </div>
+          <div className="flex gap-2">
+            <Input
+              id={`email-${memory.id}`}
+              value={draftEmail}
+              onChange={(event) => setDraftEmail(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  addEmail();
+                }
+              }}
+              placeholder="another@address.com"
+              className="h-8 text-[12.5px]"
+            />
+            <Button size="sm" variant="outline" onClick={addEmail} className="shrink-0 border-border/80">
+              <Plus className="mr-1 h-3.5 w-3.5" /> Add
+            </Button>
+          </div>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            Any of these signs her in as {form.display_name || "this owner"}. Everyone else who signs in is placed on the Tenants
+            page.
+          </p>
         </div>
 
         <div className="space-y-1.5">

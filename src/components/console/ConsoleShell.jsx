@@ -4,6 +4,7 @@ import { Menu, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import NavItems from "@/components/console/NavItems";
+import { useIdentity } from "@/hooks/useIdentity";
 
 function Brand({ onClick }) {
   return (
@@ -21,6 +22,7 @@ function Brand({ onClick }) {
 
 export default function ConsoleShell({ children }) {
   const [open, setOpen] = useState(false);
+  const { data: identity } = useIdentity();
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -32,6 +34,14 @@ export default function ConsoleShell({ children }) {
           <NavItems />
         </div>
         <div className="mt-auto space-y-3 pt-8">
+          <div className="rounded-xl border border-border/70 bg-card/60 p-3">
+            <p className="eyebrow">Signed in</p>
+            <p className="mt-1.5 truncate text-[13px] text-foreground/90">{identity?.user?.full_name ?? "…"}</p>
+            <p className="mt-0.5 truncate font-mono text-[9px] uppercase tracking-[0.16em] text-muted-foreground">
+              {identity?.role ?? "resolving"}
+              {identity?.tenant ? ` · ${identity.tenant.name}` : ""}
+            </p>
+          </div>
           <div className="rounded-xl border border-border/70 bg-card/60 p-3">
             <p className="eyebrow">Bridge</p>
             <p className="mt-1.5 flex items-center gap-2 text-[13px] text-foreground/90">

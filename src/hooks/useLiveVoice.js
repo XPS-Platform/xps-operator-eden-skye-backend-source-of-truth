@@ -23,16 +23,22 @@ const waitForIce = (pc) =>
     pc.addEventListener("icegatheringstatechange", onChange);
   });
 
+// The server decides the code; this only turns it into a sentence.
+const MESSAGES = {
+  insufficient_credits: "She is unavailable right now.",
+  authentication_required: "Please sign in to start a call.",
+  voice_settings_rejected: "Her voice settings are too long — they need shortening.",
+  busy: "She is busy right now. Try again shortly.",
+  unreachable: "Couldn't connect. Try again.",
+  unknown: "The call could not start. Try again.",
+};
+
 const friendly = (error) => {
   if (error?.name === "NotAllowedError") return "Microphone access is blocked. Allow it in your browser, then try again.";
   if (error?.name === "NotFoundError") return "No microphone was found on this device.";
   const text = String(error?.message ?? error ?? "");
-  if (/insufficient_credits/i.test(text)) return "She is unavailable right now.";
-  if (/authentication_required/i.test(text)) return "Please sign in to start a call.";
-  if (/voice_settings_rejected/i.test(text)) return "Her voice settings are too long — they need shortening.";
-  if (/429|busy/i.test(text)) return "She is busy right now. Try again shortly.";
-  if (/502|503/.test(text)) return "Couldn't connect. Try again.";
-  return "The call could not start. Try again.";
+  const code = Object.keys(MESSAGES).find((key) => text.includes(key));
+  return code ? MESSAGES[code] : MESSAGES.unknown;
 };
 
 export default function useLiveVoice() {
@@ -106,13 +112,19 @@ export default function useLiveVoice() {
       const pc = new RTCPeerConnection();
       pcRef.current = pc;
 
-      const audio = new Audio();
-      audio.autoplay = true;
-      audioRef.current = audio;
+      // If the platform ends the call (30 minutes, or 2 minutes of silence) the peer
+      // connection closes: the UI says so instead of pretending she is still there.
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+          teardown(true);
+          setStatus("ended");
+        }
+      };
 
       pc.ontrack = (event) => {
-        audio.srcObject = event.streams[0];
-        audio.play().catch(() => setNeedsTap(true));
+        if (!audioRef.current) return;
+        audioRef.current.srcObject = event.streams[0];
+        audioRef.current.play().catch(() => setNeedsTap(true));
       };
 
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
@@ -146,7 +158,7 @@ export default function useLiveVoice() {
       await pc.setRemoteDescription({ type: "answer", sdp: answer.sdp });
       setStatus("live");
     } catch (failure) {
-      await teardown(false);
+      await teardown(true);
       setError(friendly(failure));
       setStatus("error");
     }
@@ -163,5 +175,5 @@ export default function useLiveVoice() {
     audioRef.current?.play().then(() => setNeedsTap(false)).catch(() => null);
   }, []);
 
-  return { status, error, muted, captions, needsTap, start, stop, toggleMute, resumeAudio };
+  return { status, error, muted, captions, needsTap, audioRef, start, stop, toggleMute, resumeAudio };
 }

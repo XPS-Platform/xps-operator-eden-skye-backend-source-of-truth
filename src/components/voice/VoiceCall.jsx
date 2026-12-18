@@ -4,7 +4,7 @@ import useLiveVoice from "@/hooks/useLiveVoice";
 import { cn } from "@/lib/utils";
 
 export default function VoiceCall() {
-  const { status, error, muted, captions, needsTap, start, stop, toggleMute, resumeAudio } = useLiveVoice();
+  const { status, error, muted, captions, needsTap, audioRef, start, stop, toggleMute, resumeAudio } = useLiveVoice();
   const live = status === "live";
   const connecting = status === "connecting";
 
@@ -18,6 +18,7 @@ export default function VoiceCall() {
 
   return (
     <div className="panel overflow-hidden">
+      <audio ref={audioRef} autoPlay playsInline className="hidden" />
       <div className="flex flex-col items-center gap-5 px-6 py-10">
         <div className="relative grid place-items-center">
           {live && <span className="absolute h-28 w-28 animate-ping rounded-full bg-primary/20" />}

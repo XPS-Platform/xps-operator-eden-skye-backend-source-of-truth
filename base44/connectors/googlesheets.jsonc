@@ -1,0 +1,7 @@
+{
+  "type": "googlesheets",
+  "scopes": [
+    "email",
+    "https://www.googleapis.com/auth/spreadsheets"
+  ]
+}

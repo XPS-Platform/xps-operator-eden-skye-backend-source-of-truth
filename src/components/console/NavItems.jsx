@@ -10,6 +10,7 @@ import {
   Building2,
   LayoutDashboard,
   Layers,
+  Mic,
   Phone,
   Plug,
   Workflow,
@@ -18,6 +19,7 @@ import {
 export const NAV_ITEMS = [
   { to: "/", label: "Control room", icon: LayoutDashboard },
   { to: "/talk", label: "Talk", icon: Phone },
+  { to: "/voice", label: "Live voice", icon: Mic },
   { to: "/briefing", label: "Briefing", icon: Compass },
   { to: "/standard", label: "Standard", icon: Gauge },
   { to: "/templates", label: "Templates", icon: Layers },

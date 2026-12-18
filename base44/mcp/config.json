@@ -45,5 +45,32 @@
         "annotations": { "read_only_hint": false, "destructive_hint": false, "idempotent_hint": false }
       }
     ]
-  }
+  },
+  "profiles": [
+    {
+      "id": "a3f9c1d47b2e4f60a8c5d93b",
+      "name": "Operator live voice",
+      "description": "The operator's live voice line: reads the owners, the companies, saved templates, playbooks, the standards and past briefings so she can answer out loud during a call. Read only.",
+      "tools": {
+        "entity_overrides": {
+          "AgentProfile": { "operations": [] },
+          "Skill": { "operations": [] },
+          "AgentAction": { "operations": [] },
+          "Person": { "operations": [] },
+          "SignIn": { "operations": [] },
+          "Message": { "operations": [] },
+          "EvalRun": { "operations": [] },
+          "Memory": { "operations": ["read"] },
+          "Tenant": { "operations": ["read"] },
+          "Template": { "operations": ["read"] },
+          "Playbook": { "operations": ["read"] },
+          "Doctrine": { "operations": ["read"] },
+          "Briefing": { "operations": ["read"] },
+          "RoleCard": { "operations": ["read"] }
+        },
+        "excluded_agents": [],
+        "functions": []
+      }
+    }
+  ]
 }

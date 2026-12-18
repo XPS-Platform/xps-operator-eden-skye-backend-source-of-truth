@@ -67,3 +67,134 @@ export async function deleteCalendarEvent(db, id) {
   if (!response.ok && response.status !== 410) throw new Error(`Google Calendar ${response.status}`);
   return { id, deleted: true };
 }
+
+// ── Gmail ──────────────────────────────────────────────────────────────────
+const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
+
+async function gmailToken(db) {
+  const connection = await db.connectors.getConnection("gmail");
+  if (!connection?.accessToken) throw new Error("Gmail is not connected");
+  return connection.accessToken;
+}
+
+const gmailHeaders = (accessToken) => ({
+  Authorization: `Bearer ${accessToken}`,
+  "Content-Type": "application/json",
+});
+
+const decodeBase64Url = (value) => {
+  const normalised = String(value ?? "").replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalised.padEnd(normalised.length + ((4 - (normalised.length % 4)) % 4), "=");
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return new TextDecoder().decode(bytes);
+};
+
+const encodeBase64Url = (value) => {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+
+const headerOf = (payload, name) =>
+  (payload?.headers ?? []).find((header) => header.name.toLowerCase() === name.toLowerCase())?.value ?? "";
+
+function bodyOf(payload) {
+  if (!payload) return "";
+  if (payload.body?.data) return decodeBase64Url(payload.body.data);
+  for (const part of payload.parts ?? []) {
+    if (part.mimeType === "text/plain" && part.body?.data) return decodeBase64Url(part.body.data);
+  }
+  for (const part of payload.parts ?? []) {
+    const nested = bodyOf(part);
+    if (nested) return nested;
+  }
+  return "";
+}
+
+export async function listEmails(db, { query = "", limit = 10 } = {}) {
+  const accessToken = await gmailToken(db);
+  const params = new URLSearchParams({ maxResults: String(Math.min(Math.max(limit, 1), 25)) });
+  if (query) params.set("q", query);
+  const response = await fetch(`${GMAIL}/messages?${params.toString()}`, { headers: gmailHeaders(accessToken) });
+  if (!response.ok) throw new Error(`Gmail ${response.status}`);
+  const data = await response.json();
+  const ids = (data.messages ?? []).map((message) => message.id);
+
+  const emails = await Promise.all(
+    ids.map(async (id) => {
+      const detail = await fetch(
+        `${GMAIL}/messages/${id}?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date`,
+        { headers: gmailHeaders(accessToken) },
+      );
+      if (!detail.ok) return null;
+      const message = await detail.json();
+      return {
+        id: message.id,
+        thread_id: message.threadId,
+        from: headerOf(message.payload, "From"),
+        subject: headerOf(message.payload, "Subject") || "(no subject)",
+        date: headerOf(message.payload, "Date"),
+        snippet: message.snippet ?? "",
+        unread: (message.labelIds ?? []).includes("UNREAD"),
+      };
+    }),
+  );
+  return emails.filter(Boolean);
+}
+
+export async function readEmail(db, id) {
+  const accessToken = await gmailToken(db);
+  const response = await fetch(`${GMAIL}/messages/${encodeURIComponent(id)}?format=full`, {
+    headers: gmailHeaders(accessToken),
+  });
+  if (!response.ok) throw new Error(`Gmail ${response.status}`);
+  const message = await response.json();
+  return {
+    id: message.id,
+    thread_id: message.threadId,
+    from: headerOf(message.payload, "From"),
+    to: headerOf(message.payload, "To"),
+    subject: headerOf(message.payload, "Subject") || "(no subject)",
+    date: headerOf(message.payload, "Date"),
+    body: bodyOf(message.payload).slice(0, 12000),
+    labels: message.labelIds ?? [],
+  };
+}
+
+export async function sendEmail(db, { to, subject, body, cc, bcc }) {
+  const accessToken = await gmailToken(db);
+  const lines = [
+    `To: ${to}`,
+    `Subject: ${subject}`,
+    "MIME-Version: 1.0",
+    'Content-Type: text/plain; charset="UTF-8"',
+  ];
+  if (cc) lines.push(`Cc: ${cc}`);
+  if (bcc) lines.push(`Bcc: ${bcc}`);
+  const raw = encodeBase64Url(`${lines.join("\r\n")}\r\n\r\n${body}`);
+
+  const response = await fetch(`${GMAIL}/messages/send`, {
+    method: "POST",
+    headers: gmailHeaders(accessToken),
+    body: JSON.stringify({ raw }),
+  });
+  if (!response.ok) throw new Error(`Gmail ${response.status}`);
+  const sent = await response.json();
+  return { id: sent.id, thread_id: sent.threadId, to, subject };
+}
+
+export async function trashEmail(db, id) {
+  const accessToken = await gmailToken(db);
+  const response = await fetch(`${GMAIL}/messages/${encodeURIComponent(id)}/trash`, {
+    method: "POST",
+    headers: gmailHeaders(accessToken),
+  });
+  if (!response.ok) throw new Error(`Gmail ${response.status}`);
+  const trashed = await response.json();
+  return { id: trashed.id, trashed: true };
+}

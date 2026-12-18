@@ -1,0 +1,93 @@
+{
+  "name": "Message",
+  "type": "object",
+  "description": "One text, picture message or call, in or out, so she can read the thread and never answer the same person twice.",
+  "properties": {
+    "channel": {
+      "type": "string",
+      "enum": [
+        "sms",
+        "mms",
+        "voice"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "gray"
+      ],
+      "default": "sms"
+    },
+    "direction": {
+      "type": "string",
+      "enum": [
+        "inbound",
+        "outbound"
+      ],
+      "enumColors": [
+        "green",
+        "yellow"
+      ],
+      "default": "inbound"
+    },
+    "from_number": {
+      "type": "string"
+    },
+    "to_number": {
+      "type": "string"
+    },
+    "body": {
+      "type": "string",
+      "description": "What was said, or a note that a call came in"
+    },
+    "media": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Picture or file URLs on a picture message"
+    },
+    "status": {
+      "type": "string",
+      "description": "received, queued, sent, delivered, failed"
+    },
+    "provider_sid": {
+      "type": "string",
+      "description": "Twilio message or call id"
+    },
+    "tenant_name": {
+      "type": "string",
+      "description": "Which company the number belongs to"
+    },
+    "handled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether she has dealt with it"
+    }
+  },
+  "required": [
+    "channel",
+    "direction"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

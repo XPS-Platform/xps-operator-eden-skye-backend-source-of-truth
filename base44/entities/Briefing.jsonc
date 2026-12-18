@@ -1,0 +1,101 @@
+{
+  "name": "Briefing",
+  "type": "object",
+  "description": "One saved briefing she gave: what she read out, what she flagged, and what she said she would do next. Her history, so a later session can recall it.",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Short name for the briefing"
+    },
+    "briefing_date": {
+      "type": "string",
+      "description": "ISO timestamp of when it was given"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "daily",
+        "weekly",
+        "session",
+        "ad_hoc"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "gray",
+        "purple"
+      ],
+      "default": "session"
+    },
+    "owner_key": {
+      "type": "string",
+      "description": "Which owner it was for, e.g. chris"
+    },
+    "tenant_name": {
+      "type": "string",
+      "description": "Which company it covered, if one"
+    },
+    "summary": {
+      "type": "string",
+      "description": "The briefing in the words it was given"
+    },
+    "body": {
+      "type": "string",
+      "description": "The full detail behind the summary"
+    },
+    "highlights": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The few things that mattered most"
+    },
+    "open_items": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What she said she would do next, still owed"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "tavus",
+        "console",
+        "mcp"
+      ],
+      "enumColors": [
+        "blue",
+        "gray",
+        "purple"
+      ],
+      "default": "tavus"
+    }
+  },
+  "required": [
+    "title",
+    "summary"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

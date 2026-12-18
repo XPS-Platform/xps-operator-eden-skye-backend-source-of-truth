@@ -234,6 +234,157 @@ export const BRIDGE_TOOLS = [
       required: ["id"],
     },
   },
+  {
+    name: "save_briefing",
+    kind: "write",
+    description:
+      "File the briefing you just gave, so a later session can recall it. Do this at the end of every daily briefing.",
+    parameters: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Short name, e.g. Monday 18 December" },
+        summary: { type: "string", description: "What you actually said, in the words you said it" },
+        body: { type: "string", description: "The detail behind it" },
+        kind: { type: "string", enum: ["daily", "weekly", "session", "ad_hoc"] },
+        owner_key: { type: "string" },
+        tenant_name: { type: "string" },
+        highlights: { type: "array", items: { type: "string" } },
+        open_items: { type: "array", items: { type: "string" }, description: "What you promised to do next" },
+      },
+      required: ["title", "summary"],
+    },
+  },
+  {
+    name: "recall_briefings",
+    kind: "read",
+    description: "Read back previous briefings, so you carry continuity and never repeat yourself.",
+    parameters: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Words to search the history for" },
+        limit: { type: "integer", description: "How many to bring back, 1-20. Defaults to 5" },
+      },
+      required: [],
+    },
+  },
+  {
+    name: "escalate_to_owner",
+    kind: "read",
+    description:
+      "Get Chris or Jeremy's direct contact details when something needs a person now. Use this before anything else in an emergency.",
+    parameters: {
+      type: "object",
+      properties: {
+        owner: { type: "string", description: "chris, jeremy, or leave empty for either" },
+        reason: { type: "string", description: "Why a human is needed" },
+      },
+      required: [],
+    },
+  },
+  {
+    name: "list_emails",
+    kind: "read",
+    description: "Read the inbox, newest first. Use a Gmail search string to narrow it.",
+    parameters: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Gmail search, e.g. is:unread or from:someone@company.com" },
+        limit: { type: "integer", description: "How many, 1-25. Defaults to 10" },
+      },
+      required: [],
+    },
+  },
+  {
+    name: "read_email",
+    kind: "read",
+    description: "Read one email in full by its id.",
+    parameters: {
+      type: "object",
+      properties: { id: { type: "string" } },
+      required: ["id"],
+    },
+  },
+  {
+    name: "send_email",
+    kind: "write",
+    description: "Send an email from the owner's address. Read it back before you send. Requires Act or Full autonomy.",
+    parameters: {
+      type: "object",
+      properties: {
+        to: { type: "string" },
+        subject: { type: "string" },
+        body: { type: "string" },
+        cc: { type: "string" },
+        bcc: { type: "string" },
+      },
+      required: ["to", "subject", "body"],
+    },
+  },
+  {
+    name: "trash_email",
+    kind: "delete",
+    description:
+      "Move an email to Trash. Destructive: say which email and who it is from before you call this. Requires Full autonomy.",
+    parameters: {
+      type: "object",
+      properties: { id: { type: "string" } },
+      required: ["id"],
+    },
+  },
+  {
+    name: "send_sms",
+    kind: "write",
+    description: "Text someone from the business number. Keep it under 320 characters and sign as the business.",
+    parameters: {
+      type: "object",
+      properties: {
+        to: { type: "string", description: "Mobile number in any format" },
+        body: { type: "string" },
+      },
+      required: ["to", "body"],
+    },
+  },
+  {
+    name: "send_mms",
+    kind: "write",
+    description: "Send a picture message from the business number. The picture must be a public https URL.",
+    parameters: {
+      type: "object",
+      properties: {
+        to: { type: "string" },
+        body: { type: "string" },
+        media_urls: { type: "array", items: { type: "string" }, description: "Up to 10 public https image URLs" },
+      },
+      required: ["to", "body", "media_urls"],
+    },
+  },
+  {
+    name: "place_call",
+    kind: "write",
+    description:
+      "Ring a number and speak a short message when they pick up. Use for confirmations and call-backs, not for cold outreach.",
+    parameters: {
+      type: "object",
+      properties: {
+        to: { type: "string" },
+        message: { type: "string", description: "What to say when they answer, under 600 characters" },
+      },
+      required: ["to"],
+    },
+  },
+  {
+    name: "read_messages",
+    kind: "read",
+    description: "Read incoming and outgoing texts, picture messages and calls, newest first.",
+    parameters: {
+      type: "object",
+      properties: {
+        channel: { type: "string", enum: ["sms", "mms", "voice"] },
+        limit: { type: "integer", description: "How many, 1-50. Defaults to 15" },
+      },
+      required: [],
+    },
+  },
 ];
 
 export const BRIDGE_TOOL_NAMES = BRIDGE_TOOLS.map((tool) => tool.name);

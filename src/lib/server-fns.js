@@ -78,7 +78,21 @@ export const resolveIdentity = createServerFn({ method: "GET" })
     const persons = personPage.items ?? [];
     const tenants = tenantPage.items ?? [];
 
-    const ownerMatch = owners.find((owner) => emailsOf(owner).includes(email)) ?? null;
+    const nameKey = String(name).toLowerCase().trim();
+    // An owner is matched on their address when one is on file. When it is not, the
+    // name they sign in with decides — so Chris and Jeremy are recognised immediately.
+    const ownerMatch =
+      owners.find((owner) => emailsOf(owner).includes(email)) ??
+      owners.find((owner) => {
+        if (emailsOf(owner).length) return false;
+        const keys = [owner.display_name, ...(owner.aliases ?? [])]
+          .map((value) => String(value || "").toLowerCase().trim())
+          .filter(Boolean);
+        return keys.some(
+          (key) => nameKey === key || nameKey.startsWith(`${key} `) || nameKey.split(" ")[0] === key,
+        );
+      }) ??
+      null;
     const personMatch = persons.find((person) => emailsOf(person).includes(email)) ?? null;
 
     let role = "unassigned";
@@ -93,7 +107,7 @@ export const resolveIdentity = createServerFn({ method: "GET" })
       tenants.find((entry) => (entry.domains ?? []).some((domain) => email.endsWith(String(domain).toLowerCase()))) ??
       null;
 
-    const canManage = isAdmin;
+    const canManage = isAdmin || role === "owner";
     const displayName = ownerMatch?.display_name || personMatch?.display_name || name;
 
     // One row per person, refreshed at most hourly, so unassigned sign-ins are visible to an owner.

@@ -1,6 +1,15 @@
 import { BRIDGE_TOOLS } from "@/lib/bridge-tools";
-import { buildBriefing } from "@/lib/briefing.server";
-import { createCalendarEvent, deleteCalendarEvent, listCalendarEvents } from "@/lib/google.server";
+import { buildBriefing, recallBriefings, saveBriefingRecord } from "@/lib/briefing.server";
+import {
+  createCalendarEvent,
+  deleteCalendarEvent,
+  listCalendarEvents,
+  listEmails,
+  readEmail,
+  sendEmail,
+  trashEmail,
+} from "@/lib/google.server";
+import { placeCall, sendSms } from "@/lib/twilio.server";
 
 const WRITE_TOOLS = new Set(BRIDGE_TOOLS.filter((tool) => tool.kind === "write").map((tool) => tool.name));
 const DELETE_TOOLS = new Set(BRIDGE_TOOLS.filter((tool) => tool.kind === "delete").map((tool) => tool.name));
@@ -20,6 +29,8 @@ const tagList = (tags) =>
         .filter(Boolean)
         .slice(0, 8)
     : [];
+const stringList = (values, max, length) =>
+  Array.isArray(values) ? values.map((value) => str(value, length)).filter(Boolean).slice(0, max) : [];
 
 async function loadProfile(db) {
   const page = await db.entities.AgentProfile.filter({}, { sort: "-created_date", limit: 1 });
@@ -374,6 +385,193 @@ export async function runBridgeTool({ db, tool, args = {} }) {
       ].join("\n\n"),
     });
     return finish("success", `Read ${url}`, { url, summary: String(summary ?? "").slice(0, 2000) });
+  }
+
+  if (tool === "save_briefing") {
+    const title = str(args.title, 200);
+    const summary = str(args.summary, 2000);
+    if (!title || !summary) return finish("failed", "save_briefing needs a title and a summary", null);
+    const saved = await saveBriefingRecord(db, {
+      title,
+      summary,
+      body: str(args.body, 12000),
+      kind: str(args.kind, 20) || "session",
+      owner_key: str(args.owner_key ?? args.owner, 80),
+      tenant_name: str(args.tenant_name ?? args.company, 120),
+      highlights: stringList(args.highlights, 12, 300),
+      open_items: stringList(args.open_items ?? args.actions, 12, 300),
+      source: "tavus",
+    });
+    return finish("success", `Filed briefing “${saved.title}”`, { id: saved.id, date: saved.briefing_date });
+  }
+
+  if (tool === "recall_briefings") {
+    const query = str(args.query ?? args.q, 160);
+    const limit = clamp(args.limit, 5, 1, 20);
+    const items = await recallBriefings(db, { query, limit });
+    return finish(
+      "success",
+      `Recalled ${items.length} briefing${items.length === 1 ? "" : "s"}${query ? ` about “${query}”` : ""}`,
+      {
+        count: items.length,
+        briefings: items.map((entry) => ({
+          id: entry.id,
+          date: entry.briefing_date,
+          title: entry.title,
+          summary: entry.summary,
+          highlights: entry.highlights ?? [],
+          open_items: entry.open_items ?? [],
+        })),
+      },
+    );
+  }
+
+  if (tool === "escalate_to_owner") {
+    const wanted = str(args.owner, 60).toLowerCase();
+    const page = await db.entities.Memory.filter({}, { sort: "created_date", limit: 50 });
+    let owners = (page.items ?? []).map((owner) => ({
+      name: owner.display_name,
+      emails: (owner.emails ?? []).map(String),
+      phones: (owner.phones ?? []).map(String),
+    }));
+    if (wanted) owners = owners.filter((owner) => owner.name.toLowerCase().includes(wanted));
+
+    const reachable = owners.filter((owner) => owner.emails.length || owner.phones.length);
+    const missing = owners.filter((owner) => !owner.emails.length && !owner.phones.length).map((owner) => owner.name);
+
+    return finish(
+      "success",
+      reachable.length
+        ? `Reach ${reachable.map((owner) => owner.name).join(" or ")} now`
+        : "No contact details on file for the owners yet",
+      {
+        reason: str(args.reason, 300),
+        contacts: reachable,
+        missing,
+        instruction: reachable.length
+          ? "Ring the first number. If it is not answered, text the same number. Say who you are and what needs them in one sentence."
+          : "Say plainly that no phone or email is on file for the owners yet, and that it needs adding on the Memory page.",
+      },
+    );
+  }
+
+  if (tool === "list_emails") {
+    const query = str(args.query ?? args.q, 200);
+    const limit = clamp(args.limit, 10, 1, 25);
+    try {
+      const emails = await listEmails(db, { query, limit });
+      return finish("success", `Read ${emails.length} email${emails.length === 1 ? "" : "s"}`, {
+        count: emails.length,
+        emails,
+      });
+    } catch (error) {
+      return finish("failed", `Inbox unavailable: ${String(error?.message ?? error).slice(0, 160)}`, null);
+    }
+  }
+
+  if (tool === "read_email") {
+    const id = str(args.id, 200);
+    if (!id) return finish("failed", "read_email needs an id", null);
+    try {
+      const email = await readEmail(db, id);
+      return finish("success", `Read “${email.subject}”`, email);
+    } catch (error) {
+      return finish("failed", `Could not open that email: ${String(error?.message ?? error).slice(0, 160)}`, null);
+    }
+  }
+
+  if (tool === "send_email") {
+    const to = str(args.to, 300);
+    const subject = str(args.subject, 300);
+    const body = str(args.body, 20000);
+    if (!to || !subject || !body) return finish("failed", "send_email needs a recipient, a subject and a body", null);
+    try {
+      const sent = await sendEmail(db, { to, subject, body, cc: str(args.cc, 300), bcc: str(args.bcc, 300) });
+      return finish("success", `Emailed ${to} — “${subject}”`, sent);
+    } catch (error) {
+      return finish("failed", `Could not send that email: ${String(error?.message ?? error).slice(0, 160)}`, null);
+    }
+  }
+
+  if (tool === "trash_email") {
+    const id = str(args.id, 200);
+    if (!id) return finish("failed", "trash_email needs an id", null);
+    try {
+      const trashed = await trashEmail(db, id);
+      return finish("success", `Moved email ${id} to Trash`, trashed);
+    } catch (error) {
+      return finish("failed", `Could not trash that email: ${String(error?.message ?? error).slice(0, 160)}`, null);
+    }
+  }
+
+  if (tool === "send_sms" || tool === "send_mms") {
+    const to = str(args.to ?? args.phone, 40);
+    const body = str(args.body ?? args.message, 1600);
+    if (!to || !body) return finish("failed", `${tool} needs a number and a message`, null);
+    const media = tool === "send_mms" ? stringList(args.media_urls ?? args.media, 10, 500) : [];
+    if (tool === "send_mms" && !media.length) return finish("failed", "send_mms needs at least one public image URL", null);
+    try {
+      const sent = await sendSms({ to, body, media });
+      await db.entities.Message.create({
+        channel: sent.channel,
+        direction: "outbound",
+        from_number: sent.from,
+        to_number: sent.to,
+        body,
+        media,
+        provider_sid: sent.sid,
+        status: sent.status ?? "queued",
+        handled: true,
+      }).catch(() => null);
+      return finish("success", `Texted ${sent.to}`, sent);
+    } catch (error) {
+      return finish("failed", `Could not send that text: ${String(error?.message ?? error).slice(0, 160)}`, null);
+    }
+  }
+
+  if (tool === "place_call") {
+    const to = str(args.to ?? args.phone, 40);
+    const message = str(args.message ?? args.body, 600);
+    if (!to) return finish("failed", "place_call needs a number", null);
+    try {
+      const call = await placeCall({ to, message });
+      await db.entities.Message.create({
+        channel: "voice",
+        direction: "outbound",
+        from_number: call.from,
+        to_number: call.to,
+        body: message || "Outbound call",
+        provider_sid: call.sid,
+        status: call.status ?? "queued",
+        handled: true,
+      }).catch(() => null);
+      return finish("success", `Calling ${call.to}`, call);
+    } catch (error) {
+      return finish("failed", `Could not place that call: ${String(error?.message ?? error).slice(0, 160)}`, null);
+    }
+  }
+
+  if (tool === "read_messages") {
+    const channel = str(args.channel, 20).toLowerCase();
+    const limit = clamp(args.limit, 15, 1, 50);
+    const query = ["sms", "mms", "voice"].includes(channel) ? { channel } : {};
+    const page = await db.entities.Message.filter(query, { sort: "-created_date", limit });
+    const messages = (page.items ?? []).map((entry) => ({
+      id: entry.id,
+      channel: entry.channel,
+      direction: entry.direction,
+      from: entry.from_number,
+      to: entry.to_number,
+      body: entry.body,
+      media: entry.media ?? [],
+      status: entry.status,
+      handled: entry.handled ?? false,
+      at: entry.created_date,
+    }));
+    return finish("success", `Read ${messages.length} message${messages.length === 1 ? "" : "s"}`, {
+      count: messages.length,
+      messages,
+    });
   }
 
   if (tool === "list_calendar_events") {

@@ -51,8 +51,10 @@ export function createAdmissionHost({ authenticateCaller, store, privateKey, liv
           room, participantIdentity: identity, expiresAt: claims.exp,
         };
       } catch {
-        await store.revoke(claims.jti);
-        await rooms.deleteRoom(room).catch(() => {});
+        await Promise.allSettled([
+          Promise.resolve().then(() => store.revoke(claims.jti)),
+          Promise.resolve().then(() => rooms.deleteRoom(room)),
+        ]);
         throw new Error('Live session admission failed; no caller token was returned');
       }
     },

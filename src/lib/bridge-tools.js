@@ -402,6 +402,28 @@ export const BRIDGE_TOOLS = [
       required: ["url"],
     },
   },
+  {
+    name: "github_activity",
+    kind: "read",
+    description:
+      "Read GitHub: the repositories that changed most recently, or one repository's open issues, open pull requests and recent commits. Use it when asked what is happening in the code.",
+    parameters: {
+      type: "object",
+      properties: {
+        repo: {
+          type: "string",
+          description: "Repository as owner/name. Leave empty to list the repositories that changed most recently.",
+        },
+        scope: {
+          type: "string",
+          enum: ["repos", "issues", "pulls", "commits"],
+          description: "repos (default) lists repositories; the others need a repo.",
+        },
+        limit: { type: "number", description: "How many rows, 1-20. Default 8." },
+      },
+      required: [],
+    },
+  },
 ];
 
 export const BRIDGE_TOOL_NAMES = BRIDGE_TOOLS.map((tool) => tool.name);

@@ -631,6 +631,74 @@ export async function runBridgeTool({ db, tool, args = {} }) {
     }
   }
 
+  if (tool === "github_activity") {
+    const asked = str(args.scope, 20);
+    const scope = ["repos", "issues", "pulls", "commits"].includes(asked) ? asked : "repos";
+    const repo = str(args.repo, 140);
+    const limit = clamp(args.limit, 8, 1, 20);
+    if (scope !== "repos" && !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+      return finish("failed", `github_activity needs a repo as owner/name to read ${scope}`, null);
+    }
+
+    const { accessToken } = await db.connectors.getConnection("github");
+    const get = async (path) => {
+      const res = await fetch(`https://api.github.com${path}`, {
+        headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/vnd.github+json" },
+      });
+      if (!res.ok) throw new Error(`GitHub ${res.status}`);
+      return res.json();
+    };
+
+    if (scope === "repos") {
+      const list = await get("/user/repos?per_page=100&sort=pushed");
+      const rows = (Array.isArray(list) ? list : []).slice(0, limit).map((entry) => ({
+        repo: entry.full_name,
+        private: entry.private,
+        pushed_at: entry.pushed_at,
+        open_issues: entry.open_issues_count,
+      }));
+      return finish("success", `Read ${rows.length} repositor${rows.length === 1 ? "y" : "ies"}`, { scope, repos: rows });
+    }
+
+    if (scope === "issues") {
+      const list = await get(`/repos/${repo}/issues?state=open&per_page=${limit}`);
+      const rows = (Array.isArray(list) ? list : [])
+        .filter((entry) => !entry.pull_request)
+        .map((entry) => ({
+          number: entry.number,
+          title: entry.title,
+          author: entry.user?.login,
+          updated_at: entry.updated_at,
+        }));
+      return finish("success", `${rows.length} open issue${rows.length === 1 ? "" : "s"} in ${repo}`, { scope, repo, issues: rows });
+    }
+
+    if (scope === "pulls") {
+      const list = await get(`/repos/${repo}/pulls?state=open&per_page=${limit}`);
+      const rows = (Array.isArray(list) ? list : []).map((entry) => ({
+        number: entry.number,
+        title: entry.title,
+        author: entry.user?.login,
+        draft: Boolean(entry.draft),
+        updated_at: entry.updated_at,
+      }));
+      return finish("success", `${rows.length} open pull request${rows.length === 1 ? "" : "s"} in ${repo}`, {
+        scope,
+        repo,
+        pulls: rows,
+      });
+    }
+
+    const list = await get(`/repos/${repo}/commits?per_page=${limit}`);
+    const rows = (Array.isArray(list) ? list : []).map((entry) => ({
+      sha: String(entry.sha ?? "").slice(0, 7),
+      message: String(entry.commit?.message ?? "").split("\n")[0].slice(0, 140),
+      author: entry.commit?.author?.name,
+      date: entry.commit?.author?.date,
+    }));
+    return finish("success", `${rows.length} recent commit${rows.length === 1 ? "" : "s"} in ${repo}`, { scope, repo, commits: rows });
+  }
+
   if (tool === "browse_web") {
     const url = str(args.url, 600);
     const instruction = str(args.instruction ?? args.do, 500);

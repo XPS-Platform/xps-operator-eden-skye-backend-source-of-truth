@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Menu, Sparkles } from "lucide-react";
+import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import NavItems from "@/components/console/NavItems";
@@ -9,12 +9,15 @@ import { useIdentity } from "@/hooks/useIdentity";
 function Brand({ onClick }) {
   return (
     <Link to="/" onClick={onClick} className="group flex items-center gap-2.5">
-      <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-primary text-primary-foreground transition-transform duration-300 group-hover:rotate-6">
-        <Sparkles className="h-4 w-4" strokeWidth={2.2} />
+      <span className="brand-mark grid h-8 w-8 place-items-center rounded-[10px] bg-primary text-[11px] text-primary-foreground transition-transform duration-300 group-hover:rotate-3">
+        XPS
       </span>
       <span className="flex flex-col leading-none">
-        <span className="font-mono text-[9px] uppercase tracking-[0.28em] text-muted-foreground">Tavus × Base44</span>
-        <span className="mt-1 text-[15px] font-medium tracking-tight text-foreground">Operator</span>
+        <span className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.2em] text-muted-foreground">
+          <span className="h-1 w-1 rounded-full bg-destructive" />
+          Xtreme Polishing
+        </span>
+        <span className="mt-1 text-[15px] font-semibold tracking-tight text-foreground">Operator</span>
       </span>
     </Link>
   );
@@ -28,7 +31,7 @@ export default function ConsoleShell({ children }) {
     <div className="min-h-screen bg-background text-foreground">
       <div aria-hidden="true" className="console-glow pointer-events-none fixed inset-x-0 top-0 h-[460px]" />
 
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[252px] flex-col border-r border-border/70 bg-[hsl(240_8%_3.5%)] px-4 py-6 lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[252px] flex-col border-r border-border/70 bg-[hsl(0_0%_3%)] px-4 py-6 lg:flex">
         <Brand />
         <div className="mt-9">
           <NavItems />
@@ -49,7 +52,7 @@ export default function ConsoleShell({ children }) {
               Ready for Tavus
             </p>
           </div>
-          <p className="px-1 font-mono text-[9px] uppercase tracking-[0.2em] text-muted-foreground">v1 · operator console</p>
+          <p className="px-1 font-mono text-[9px] uppercase tracking-[0.2em] text-muted-foreground">v1 · XPS operator</p>
         </div>
       </aside>
 
@@ -62,7 +65,7 @@ export default function ConsoleShell({ children }) {
                 <Menu className="h-5 w-5" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-[272px] border-border/70 bg-[hsl(240_8%_3.5%)] px-4">
+            <SheetContent side="left" className="w-[272px] border-border/70 bg-[hsl(0_0%_3%)] px-4">
               <SheetTitle className="sr-only">Navigation</SheetTitle>
               <div className="pt-2">
                 <Brand onClick={() => setOpen(false)} />

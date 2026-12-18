@@ -4,43 +4,44 @@
 
 @layer base {
   :root {
-    --background: 240 8% 4.5%;
-    --foreground: 40 18% 95%;
-    --card: 240 6% 7.5%;
-    --card-foreground: 40 18% 95%;
-    --popover: 240 6% 8%;
-    --popover-foreground: 40 18% 95%;
-    --primary: 74 96% 62%;
-    --primary-foreground: 240 20% 6%;
-    --secondary: 240 5% 13%;
-    --secondary-foreground: 40 18% 95%;
-    --muted: 240 5% 12%;
-    --muted-foreground: 240 5% 58%;
-    --accent: 240 5% 14%;
-    --accent-foreground: 40 18% 96%;
-    --destructive: 0 70% 55%;
+    /* Xtreme Polishing Systems: charcoal chrome, signal yellow, XPS red. */
+    --background: 0 0% 4%;
+    --foreground: 0 0% 96%;
+    --card: 0 0% 8%;
+    --card-foreground: 0 0% 96%;
+    --popover: 0 0% 9%;
+    --popover-foreground: 0 0% 96%;
+    --primary: 54 100% 62%;
+    --primary-foreground: 0 0% 8%;
+    --secondary: 0 0% 14%;
+    --secondary-foreground: 0 0% 96%;
+    --muted: 0 0% 12%;
+    --muted-foreground: 0 0% 62%;
+    --accent: 0 0% 15%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 1 77% 55%;
     --destructive-foreground: 0 0% 100%;
-    --border: 240 5% 15%;
-    --input: 240 5% 17%;
-    --ring: 74 96% 62%;
-    --chart-1: 74 96% 62%;
-    --chart-2: 174 62% 55%;
+    --border: 0 0% 17%;
+    --input: 0 0% 20%;
+    --ring: 54 100% 62%;
+    --chart-1: 54 100% 62%;
+    --chart-2: 1 77% 55%;
     --chart-3: 38 92% 62%;
-    --chart-4: 268 70% 68%;
-    --chart-5: 0 70% 62%;
+    --chart-4: 200 70% 60%;
+    --chart-5: 0 0% 70%;
     --radius: 0.85rem;
-    --font-display: "Instrument Serif", Georgia, "Times New Roman", serif;
+    --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
     --font-heading: "Inter", ui-sans-serif, system-ui, sans-serif;
     --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-    --sidebar-background: 240 8% 4%;
-    --sidebar-foreground: 40 18% 90%;
-    --sidebar-primary: 74 96% 62%;
-    --sidebar-primary-foreground: 240 20% 6%;
-    --sidebar-accent: 240 5% 12%;
-    --sidebar-accent-foreground: 40 18% 96%;
-    --sidebar-border: 240 5% 14%;
-    --sidebar-ring: 74 96% 62%;
+    --sidebar-background: 0 0% 3%;
+    --sidebar-foreground: 0 0% 92%;
+    --sidebar-primary: 54 100% 62%;
+    --sidebar-primary-foreground: 0 0% 8%;
+    --sidebar-accent: 0 0% 13%;
+    --sidebar-accent-foreground: 0 0% 98%;
+    --sidebar-border: 0 0% 16%;
+    --sidebar-ring: 54 100% 62%;
   }
 }
 
@@ -69,7 +70,11 @@
   }
 
   .display {
-    @apply font-display font-normal tracking-[-0.015em];
+    @apply font-display font-semibold tracking-[-0.025em];
+  }
+
+  .brand-mark {
+    @apply font-heading font-bold uppercase tracking-[-0.04em];
   }
 
   .console-glow {

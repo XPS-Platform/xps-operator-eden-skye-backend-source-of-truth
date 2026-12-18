@@ -12,8 +12,11 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Operator — Tavus × Base44" },
-      { name: "description", content: "The control room where your Tavus agent reaches into your Base44 workspace." },
+      { title: "XPS Operator — Xtreme Polishing Systems" },
+      {
+        name: "description",
+        content: "The operator console for Xtreme Polishing Systems: one agent, every company, wired to the workspace.",
+      },
     ],
     // No icon link: the platform adds the app's logo when serving.
     links: [
@@ -22,7 +25,7 @@ export const Route = createRootRoute({
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap",
       },
     ],
   }),

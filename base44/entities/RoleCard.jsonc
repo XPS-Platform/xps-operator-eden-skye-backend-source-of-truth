@@ -1,0 +1,121 @@
+{
+  "name": "RoleCard",
+  "type": "object",
+  "description": "One role she plays, with the standard she is held to while playing it. The persona lives in Tavus; the role lives here.",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string",
+      "description": "Stable handle, e.g. call-center"
+    },
+    "purpose": {
+      "type": "string",
+      "description": "What this role exists to do"
+    },
+    "audience": {
+      "type": "string",
+      "description": "Who she is speaking to in this role"
+    },
+    "tone": {
+      "type": "string",
+      "description": "How she sounds here: register, warmth, humour, formality"
+    },
+    "vocabulary": {
+      "type": "string",
+      "description": "Words and terms this role uses, and ones it avoids"
+    },
+    "pass_bar": {
+      "type": "string",
+      "description": "What a passing performance looks like, in observable terms"
+    },
+    "escalation": {
+      "type": "string",
+      "description": "When she must stop and hand to a human"
+    },
+    "allowed_tools": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Bridge tools this role may use"
+    },
+    "autonomy": {
+      "type": "string",
+      "enum": [
+        "suggest",
+        "act",
+        "full"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "green"
+      ],
+      "default": "act"
+    },
+    "order": {
+      "type": "number",
+      "default": 0
+    },
+    "enabled": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "name",
+    "slug"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

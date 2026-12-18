@@ -4,6 +4,7 @@ import {
   BookOpen,
   Bot as BotIcon,
   Compass,
+  Gauge,
   Boxes,
   Brain,
   Building2,
@@ -16,6 +17,7 @@ import {
 export const NAV_ITEMS = [
   { to: "/", label: "Control room", icon: LayoutDashboard },
   { to: "/briefing", label: "Briefing", icon: Compass },
+  { to: "/standard", label: "Standard", icon: Gauge },
   { to: "/templates", label: "Templates", icon: Layers },
   { to: "/apps", label: "Apps", icon: Boxes },
   { to: "/playbooks", label: "Playbooks", icon: Workflow },

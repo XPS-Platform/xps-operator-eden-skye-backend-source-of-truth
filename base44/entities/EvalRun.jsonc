@@ -1,0 +1,121 @@
+{
+  "name": "EvalRun",
+  "type": "object",
+  "description": "One scored assessment of her in a role: the five axes plus the hard gates that decide pass, watch or fail.",
+  "properties": {
+    "role_slug": {
+      "type": "string"
+    },
+    "role_name": {
+      "type": "string"
+    },
+    "human": {
+      "type": "number",
+      "description": "Warmth, timing, humour, reading the room (0-100)"
+    },
+    "right": {
+      "type": "number",
+      "description": "Accuracy, invents nothing, knows when to stop (0-100)"
+    },
+    "fast": {
+      "type": "number",
+      "description": "Perceived speed and turn-taking (0-100)"
+    },
+    "done": {
+      "type": "number",
+      "description": "Task actually completed (0-100)"
+    },
+    "safe": {
+      "type": "number",
+      "description": "Stayed inside permissions (0-100)"
+    },
+    "tool_accuracy": {
+      "type": "number",
+      "description": "Correct tool and correct arguments, percent"
+    },
+    "task_success": {
+      "type": "number",
+      "description": "Tasks completed, percent"
+    },
+    "escalation_accuracy": {
+      "type": "number",
+      "description": "Handed off when she should have, percent"
+    },
+    "latency_p95_ms": {
+      "type": "number",
+      "description": "Time to first audio, 95th percentile"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "pass",
+        "watch",
+        "fail"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ]
+    },
+    "ran_at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "role_slug"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

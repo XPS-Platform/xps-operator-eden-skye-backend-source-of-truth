@@ -67,6 +67,7 @@ export async function runBridgeTool({ db, tool, args = {} }) {
     const skills = await db.entities.Skill.filter({ enabled: true }, { sort: "created_date", limit: 50 });
     const owners = await db.entities.Memory.filter({}, { sort: "created_date", limit: 20 });
     const playbooks = await db.entities.Playbook.filter({ enabled: true }, { sort: "created_date", limit: 100 });
+    const companies = await db.entities.Tenant.filter({}, { sort: "created_date", limit: 50 });
     const doctrine = await db.entities.Doctrine.count({});
     const templateCount = await db.entities.Template.count({});
     const appCount = await db.entities.AppCatalog.count({});
@@ -91,6 +92,11 @@ export async function runBridgeTool({ db, tool, args = {} }) {
       playbooks: (playbooks.items ?? []).map((playbook) => ({
         name: playbook.name,
         trigger: playbook.trigger,
+      })),
+      companies: (companies.items ?? []).map((company) => ({
+        name: company.name,
+        url: company.url ?? "",
+        notes: company.notes ?? "",
       })),
       standards_count: doctrine,
       next: "Call get_benchmark_bible for the standards, then identify_owner before you act.",
@@ -348,6 +354,27 @@ export async function runBridgeTool({ db, tool, args = {} }) {
       trigger: playbook.trigger,
       steps: playbook.steps,
       runs,
+    });
+  }
+
+  if (tool === "list_companies") {
+    const query = str(args.query ?? args.q, 120).toLowerCase();
+    const page = await db.entities.Tenant.filter({}, { sort: "created_date", limit: 50 });
+    let companies = (page.items ?? []).map((entry) => ({
+      name: entry.name,
+      url: entry.url ?? "",
+      status: entry.status ?? "active",
+      line_of_business: entry.plan ?? "",
+      notes: entry.notes ?? "",
+    }));
+    if (query) {
+      companies = companies.filter((entry) =>
+        `${entry.name} ${entry.url} ${entry.line_of_business} ${entry.notes}`.toLowerCase().includes(query),
+      );
+    }
+    return finish("success", `Loaded ${companies.length} compan${companies.length === 1 ? "y" : "ies"}`, {
+      count: companies.length,
+      companies,
     });
   }
 

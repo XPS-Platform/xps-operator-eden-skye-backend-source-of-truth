@@ -52,6 +52,10 @@ export default function TenantCard({ tenant, members, onAddMember, onRemoveMembe
         </span>
       </div>
 
+      {tenant.notes ? (
+        <p className="border-b border-border/60 px-5 py-3 text-[12px] leading-relaxed text-muted-foreground">{tenant.notes}</p>
+      ) : null}
+
       <ul className="divide-y divide-border/60">
         {members.map((member) => (
           <li key={member.id} className="flex items-center justify-between gap-3 px-5 py-2.5">

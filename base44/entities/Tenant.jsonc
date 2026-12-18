@@ -1,10 +1,14 @@
 {
   "name": "Tenant",
   "type": "object",
-  "description": "One client workspace. People sign in and land in one of these.",
+  "description": "One company she serves. People sign in and land in one of these.",
   "properties": {
     "name": {
       "type": "string"
+    },
+    "url": {
+      "type": "string",
+      "description": "The company's public site"
     },
     "status": {
       "type": "string",
@@ -28,7 +32,7 @@
       "items": {
         "type": "string"
       },
-      "description": "Email domains that belong to this tenant"
+      "description": "Email domains that belong to this company"
     },
     "notes": {
       "type": "string"

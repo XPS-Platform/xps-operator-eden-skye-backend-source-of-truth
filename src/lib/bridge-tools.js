@@ -184,6 +184,17 @@ export const BRIDGE_TOOLS = [
       required: ["url"],
     },
   },
+  {
+    name: "list_companies",
+    kind: "read",
+    description:
+      "List the companies she serves, with each one's site and what it actually does. Call this before you name a business, so you use the right name and the right line of work.",
+    parameters: {
+      type: "object",
+      properties: { query: { type: "string", description: "Keyword to match" } },
+      required: [],
+    },
+  },
 ];
 
 export const BRIDGE_TOOL_NAMES = BRIDGE_TOOLS.map((tool) => tool.name);

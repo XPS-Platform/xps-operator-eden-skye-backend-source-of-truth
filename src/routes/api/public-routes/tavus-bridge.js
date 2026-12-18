@@ -30,8 +30,14 @@ export const Route = createFileRoute("/api/public-routes/tavus-bridge")({
         const tool = body.tool ?? body.name ?? body.tool_name ?? body.function ?? "";
         if (!tool) return Response.json({ ok: false, error: "No tool named in the request" }, { status: 400 });
 
-        const rawArgs = body.arguments ?? body.args ?? body.parameters ?? body.input ?? body.params ?? {};
-        const args = rawArgs && typeof rawArgs === "object" ? rawArgs : {};
+        const rawArgs = body.arguments ?? body.args ?? body.parameters ?? body.input ?? body.params ?? null;
+        // Tavus api-delivery sends the tool's parameters flat in the body, so when no
+        // arguments object is present the remaining keys are the arguments.
+        const args = rawArgs && typeof rawArgs === "object"
+          ? rawArgs
+          : Object.fromEntries(
+              Object.entries(body).filter(([key]) => !["tool", "name", "tool_name", "function"].includes(key)),
+            );
 
         const { runBridgeTool } = await import("@/lib/bridge.server");
         const result = await runBridgeTool({

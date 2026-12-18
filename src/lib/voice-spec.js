@@ -2,9 +2,10 @@
 // the rule instead of an opinion. Every line below is the platform spec, not a preference.
 export const VOICE_SPEC = {
   voice: {
-    summary: "A built-in voice name. An unknown name is refused, so this list is the whole set.",
-    rule: "The platform takes a built-in voice name — cedar, marin or sage — and offers no default. Pick the one that fits the persona, and omit it only when none does.",
-    recommendation: "The platform documents no character notes for the three, so choose by ear on a live call.",
+    summary: "A built-in voice name. The platform documents three; Gleam comes from the GPT-Live voice set.",
+    rule: "The platform takes a built-in voice name — cedar, marin or sage are the ones it documents — and offers no default. Pick the one that fits the persona.",
+    recommendation:
+      "Gleam is listed as a feminine, North American voice in OpenAI's GPT-Live voice set, which is a separate set from the other models. The platform does not document it, so it may be refused — if a call fails, fall back to marin or sage.",
     changeWhen: "Change only if she sounds wrong for the persona.",
   },
   agentModel: {
@@ -27,7 +28,7 @@ export const VOICE_SPEC = {
   },
 };
 
-export const VOICE_OPTIONS = ["cedar", "marin", "sage"];
+export const VOICE_OPTIONS = ["cedar", "marin", "sage", "gleam"];
 
 export const MODEL_OPTIONS = [
   { value: "gpt-6.1-sol", label: "gpt-6.1-sol — complex job (spec)" },

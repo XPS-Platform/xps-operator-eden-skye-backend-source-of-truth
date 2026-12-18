@@ -27,7 +27,7 @@ const waitForIce = (pc) =>
 const MESSAGES = {
   insufficient_credits: "She is unavailable right now.",
   authentication_required: "Please sign in to start a call.",
-  voice_settings_rejected: "Her voice settings are too long — they need shortening.",
+  voice_settings_rejected: "The platform refused her voice name or instructions — pick a documented voice, or shorten the instructions.",
   busy: "She is busy right now. Try again shortly.",
   unreachable: "Couldn't connect. Try again.",
   unknown: "The call could not start. Try again.",

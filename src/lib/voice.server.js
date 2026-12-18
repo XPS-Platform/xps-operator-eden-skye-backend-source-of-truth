@@ -3,9 +3,10 @@
 // on the server, so nothing typed into a page can ever reach them.
 const VOICE_PROFILE_ID = "a3f9c1d47b2e4f60a8c5d93b";
 
-// The only three names the platform accepts. An unknown value falls back rather than
-// breaking a call, so a bad edit can never leave her silent.
-const VOICES = ["cedar", "marin", "sage"];
+// The platform documents cedar, marin and sage. Gleam comes from the GPT-Live voice set,
+// which is not documented here, so it is allowed through but not depended on. Anything
+// outside this list falls back rather than breaking a call.
+const VOICES = ["cedar", "marin", "sage", "gleam"];
 const FALLBACK_VOICE = "cedar";
 
 const FALLBACK_VOICE_INSTRUCTIONS = `You are Eden Skye, the voice of Xtreme Polishing Systems — a concrete-flooring supplier, contractor and training group run by Chris and Jeremy.

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { bridgeSecret, tavusApiKey, createTavusConversation } from "@/lib/tavus.server";
+import { buildBriefing } from "@/lib/briefing.server";
 
 const DRAFT_SCHEMA = {
   type: "object",
@@ -236,6 +237,10 @@ export const placeSignIn = createServerFn({ method: "POST" })
 
     return person;
   });
+
+export const getBriefing = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => buildBriefing(context.getBase44().asServiceRole));
 
 export const getBridgeStatus = createServerFn({ method: "GET" })
   .middleware([requireUser])

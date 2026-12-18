@@ -1,4 +1,5 @@
 import { BRIDGE_TOOLS } from "@/lib/bridge-tools";
+import { buildBriefing } from "@/lib/briefing.server";
 
 const WRITE_TOOLS = new Set(BRIDGE_TOOLS.filter((tool) => tool.kind === "write").map((tool) => tool.name));
 const AUTONOMY_RANK = { suggest: 1, act: 2, full: 3 };
@@ -64,44 +65,7 @@ export async function runBridgeTool({ db, tool, args = {} }) {
   }
 
   if (tool === "get_agent_brief") {
-    const skills = await db.entities.Skill.filter({ enabled: true }, { sort: "created_date", limit: 50 });
-    const owners = await db.entities.Memory.filter({}, { sort: "created_date", limit: 20 });
-    const playbooks = await db.entities.Playbook.filter({ enabled: true }, { sort: "created_date", limit: 100 });
-    const companies = await db.entities.Tenant.filter({}, { sort: "created_date", limit: 50 });
-    const doctrine = await db.entities.Doctrine.count({});
-    const templateCount = await db.entities.Template.count({});
-    const appCount = await db.entities.AppCatalog.count({});
-    return finish("success", "Loaded her operating brief", {
-      name: profile?.name ?? "Operator",
-      role: profile?.role ?? "",
-      greeting: profile?.greeting ?? "",
-      instructions: profile?.system_instructions ?? "",
-      autonomy: profile?.autonomy_level ?? "act",
-      enabled_tools: profile?.enabled_tools ?? [],
-      skills: (skills.items ?? []).map((skill) => ({
-        name: skill.name,
-        description: skill.description,
-        instructions: skill.instructions,
-      })),
-      owners: (owners.items ?? []).map((owner) => ({
-        name: owner.display_name,
-        role: owner.role,
-        preferences: owner.preferences,
-        never_do: owner.never_do,
-      })),
-      playbooks: (playbooks.items ?? []).map((playbook) => ({
-        name: playbook.name,
-        trigger: playbook.trigger,
-      })),
-      companies: (companies.items ?? []).map((company) => ({
-        name: company.name,
-        url: company.url ?? "",
-        notes: company.notes ?? "",
-      })),
-      standards_count: doctrine,
-      next: "Call get_benchmark_bible for the standards, then identify_owner before you act.",
-      workspace: { templates: templateCount, apps: appCount },
-    });
+    return finish("success", "Loaded her briefing", await buildBriefing(db));
   }
 
   if (tool === "search_templates") {

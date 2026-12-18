@@ -11,6 +11,7 @@ import {
 } from "@/lib/google.server";
 import { placeCall, sendSms } from "@/lib/twilio.server";
 import { browseWithCloudBrowser } from "@/lib/browser.server";
+import { quickLLM } from "@/lib/gateway.server";
 
 const WRITE_TOOLS = new Set(BRIDGE_TOOLS.filter((tool) => tool.kind === "write").map((tool) => tool.name));
 const DELETE_TOOLS = new Set(BRIDGE_TOOLS.filter((tool) => tool.kind === "delete").map((tool) => tool.name));
@@ -376,15 +377,16 @@ export async function runBridgeTool({ db, tool, args = {} }) {
       .slice(0, 12000);
     if (!text) return finish("failed", `${url} had no readable text`, null);
     const question = str(args.question, 400);
-    const summary = await db.integrations.Core.InvokeLLM({
-      prompt: [
-        question
-          ? `Answer this from the page below, in under 120 words: ${question}`
-          : "Summarise this page in under 120 words, keeping names, numbers and dates.",
-        `Page: ${url}`,
-        text,
-      ].join("\n\n"),
-    });
+    const prompt = [
+      question
+        ? `Answer this from the page below, in under 120 words: ${question}`
+        : "Summarise this page in under 120 words, keeping names, numbers and dates.",
+      `Page: ${url}`,
+      text,
+    ].join("\n\n");
+    // Reading a page is low-power work: the Vercel gateway answers it for a fraction of
+    // a credit, and the credit-spending model is only the fallback.
+    const summary = (await quickLLM({ prompt, maxTokens: 900 })) ?? (await db.integrations.Core.InvokeLLM({ prompt }));
     return finish("success", `Read ${url}`, { url, summary: String(summary ?? "").slice(0, 2000) });
   }
 

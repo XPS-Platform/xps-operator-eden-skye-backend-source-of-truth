@@ -2,11 +2,13 @@ import { secrets } from "base44:runtime";
 
 const ENDPOINT = "https://ai-gateway.vercel.sh/v1/chat/completions";
 
-// Cheapest first, the free model last as a safety net. A model that comes back empty is
-// skipped, not retried forever. Free models spend their budget on reasoning first, so
-// they get a larger token floor.
-const DEFAULT_CHAIN = ["openai/gpt-5-mini", "alibaba/qwen3.7-flash", "nvidia/nemotron-3.5-lightning-free"];
+// Best model first — it runs on the owner's own OpenAI credits through the gateway — then
+// a cheap model, then the free one as a safety net. A model that comes back empty is
+// skipped, not retried forever. Reasoning models spend budget before they answer, so they
+// get a larger token floor.
+const DEFAULT_CHAIN = ["openai/gpt-6.3-astra", "openai/gpt-5-mini", "nvidia/nemotron-3.5-lightning-free"];
 const FREE_MODEL_FLOOR = 900;
+const REASONING_FLOOR = 1200;
 
 export const gatewayConfigured = () => Boolean(secrets.get("AI_GATEWAY_API_KEY"));
 
@@ -29,7 +31,11 @@ export async function quickLLM({ prompt, system, maxTokens = 600 }) {
           ...(system ? [{ role: "system", content: system }] : []),
           { role: "user", content: prompt },
         ],
-        max_tokens: model.endsWith("-free") ? Math.max(maxTokens, FREE_MODEL_FLOOR) : maxTokens,
+        max_tokens: model.endsWith("-free")
+          ? Math.max(maxTokens, FREE_MODEL_FLOOR)
+          : model.startsWith("openai/gpt-6")
+            ? Math.max(maxTokens, REASONING_FLOOR)
+            : maxTokens,
       }),
     }).catch(() => null);
 

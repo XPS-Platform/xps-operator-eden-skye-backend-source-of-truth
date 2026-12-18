@@ -1,0 +1,27 @@
+{
+  "name": "xps-operator-sandbox-quickstart",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "start": "tsx index.ts",
+    "check": "tsc --noEmit",
+    "auth:check": "tsx scripts/check-auth.ts",
+    "auth:login": "npx vercel@latest login",
+    "auth:link": "npx vercel@latest link --yes --scope xtreme-ai-systems --project xps-operator-eden-skye-backend-source-of-truth",
+    "auth:pull": "npx vercel@latest env pull .env.local --yes"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@vercel/sandbox": "^3.9.1",
+    "dotenv": "^18.0.10",
+    "tsx": "^4.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "@types/node": "^24.0.0"
+  }
+}

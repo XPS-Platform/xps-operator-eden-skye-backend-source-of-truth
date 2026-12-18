@@ -1,0 +1,52 @@
+/** Close both providers on success, startup failure, caller departure, and the hard deadline. */
+export function manageSession({ avatar, session, startSession, room, maxDurationMs, expiresAtMs = Infinity, onStopping = () => {}, onStopped = () => {} }) {
+  const remainingMs = Math.min(maxDurationMs, expiresAtMs - Date.now());
+  if (!Number.isFinite(remainingMs) || remainingMs <= 0) throw new Error('Session deadline has elapsed');
+  const controller = new AbortController();
+  let stopPromise;
+  let finished;
+  const done = new Promise((resolve) => { finished = resolve; });
+  const boundedClose = (callback) => new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('Provider cleanup timed out')), 5000);
+    Promise.resolve().then(callback).then(resolve, reject).finally(() => clearTimeout(timeout));
+  });
+  const closeResources = async () => Promise.allSettled([
+    boundedClose(() => session.close()), boundedClose(() => avatar.aclose()),
+  ]);
+  const stop = (reason = 'session-ended') => {
+    if (stopPromise) return stopPromise;
+    controller.abort(new Error(reason));
+    onStopping(reason);
+    clearTimeout(timer);
+    stopPromise = closeResources().then((results) => {
+      onStopped(reason, results.filter((result) => result.status === 'rejected').length);
+      finished(reason);
+    });
+    return stopPromise;
+  };
+  const timer = setTimeout(() => { void stop('session-deadline'); }, remainingMs);
+  const ready = (async () => {
+    try {
+      await avatar.start(session, room);
+      controller.signal.throwIfAborted();
+      await startSession(controller.signal);
+      controller.signal.throwIfAborted();
+    } catch (error) {
+      await stop('startup-failed');
+      // A provider may finish starting after the deadline fired; close that late resource too.
+      await closeResources();
+      throw error;
+    }
+  })();
+  return { ready, stop, done, signal: controller.signal };
+}
+
+export function assertPrivateRoom(room, grant, avatarIdentity) {
+  const allowed = new Set([grant.identity, avatarIdentity]);
+  for (const participant of room.remoteParticipants.values()) {
+    if (!allowed.has(participant.identity)) throw new Error('Unexpected participant in private room');
+  }
+  if (![...room.remoteParticipants.values()].some((person) => person.identity === grant.identity)) {
+    throw new Error('Authorized caller is absent');
+  }
+}

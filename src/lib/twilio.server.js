@@ -14,12 +14,21 @@ export function twilioConfigured() {
 function credentials() {
   const sid = secrets.get("TWILIO_ACCOUNT_SID");
   const token = secrets.get("TWILIO_AUTH_TOKEN");
-  const from = secrets.get("TWILIO_PHONE_NUMBER");
+  const from = toE164(secrets.get("TWILIO_PHONE_NUMBER"));
   if (!sid || !token || !from) throw new Error("Twilio is not configured yet");
   return { sid, token, from };
 }
 
-const dialable = (value) => String(value ?? "").replace(/[^\d+]/g, "");
+// Twilio wants E.164. Accept a number typed any way — 10 digits, 11 with a leading 1, or with +.
+const toE164 = (value) => {
+  const raw = String(value ?? "").trim();
+  const digitsOnly = raw.replace(/\D/g, "");
+  if (!digitsOnly) return "";
+  if (raw.startsWith("+")) return `+${digitsOnly}`;
+  if (digitsOnly.length === 10) return `+1${digitsOnly}`;
+  if (digitsOnly.length === 11 && digitsOnly.startsWith("1")) return `+${digitsOnly}`;
+  return `+${digitsOnly}`;
+};
 const escapeXml = (value) =>
   String(value ?? "").replace(/[<>&'"]/g, (character) => {
     const map = { "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" };
@@ -43,7 +52,7 @@ async function post(path, form) {
 
 export async function sendSms({ to, body, media = [] }) {
   const { from } = credentials();
-  const form = { To: dialable(to), From: from, Body: String(body ?? "").slice(0, 1600) };
+  const form = { To: toE164(to), From: from, Body: String(body ?? "").slice(0, 1600) };
   const pictures = media.filter(Boolean).slice(0, 10);
   pictures.forEach((url, index) => {
     form[`MediaUrl${index}`] = url;
@@ -62,7 +71,7 @@ export async function placeCall({ to, message }) {
   const { from } = credentials();
   const spoken = String(message ?? "").slice(0, 600);
   const twiml = `<Response><Say voice="Polly.Joanna">${escapeXml(spoken)}</Say></Response>`;
-  const call = await post("/Calls.json", { To: dialable(to), From: from, Twiml: twiml });
+  const call = await post("/Calls.json", { To: toE164(to), From: from, Twiml: twiml });
   return { sid: call.sid, status: call.status, to: call.to, from: call.from };
 }
 

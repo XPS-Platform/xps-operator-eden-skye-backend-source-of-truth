@@ -50,7 +50,7 @@ const TavusStage = forwardRef(function TavusStage(
     <div
       ref={hostRef}
       className={cn("relative w-full overflow-hidden rounded-2xl border border-border/80 bg-card", className)}
-      style={{ aspectRatio: ratio }}
+      style={ratio ? { aspectRatio: ratio } : undefined}
     >
       <tavus-embed
         deployment-id={TAVUS_DEPLOYMENT_ID}

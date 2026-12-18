@@ -10,12 +10,14 @@ import {
   Building2,
   LayoutDashboard,
   Layers,
+  Phone,
   Plug,
   Workflow,
 } from "lucide-react";
 
 export const NAV_ITEMS = [
   { to: "/", label: "Control room", icon: LayoutDashboard },
+  { to: "/talk", label: "Talk", icon: Phone },
   { to: "/briefing", label: "Briefing", icon: Compass },
   { to: "/standard", label: "Standard", icon: Gauge },
   { to: "/templates", label: "Templates", icon: Layers },

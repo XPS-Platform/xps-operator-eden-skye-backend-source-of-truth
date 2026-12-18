@@ -385,6 +385,23 @@ export const BRIDGE_TOOLS = [
       required: [],
     },
   },
+  {
+    name: "browse_web",
+    kind: "write",
+    description:
+      "Drive a real cloud browser: open an address, optionally carry out one step such as logging in, filling a form or pressing a button, then read back what is on the page. Use only when a plain page read will not do, because the site needs JavaScript, a login or a multi-step flow.",
+    parameters: {
+      type: "object",
+      properties: {
+        url: { type: "string", description: "The http or https address to open" },
+        instruction: {
+          type: "string",
+          description: "The single step to perform before reading the page, under 500 characters. Omit to just read it.",
+        },
+      },
+      required: ["url"],
+    },
+  },
 ];
 
 export const BRIDGE_TOOL_NAMES = BRIDGE_TOOLS.map((tool) => tool.name);

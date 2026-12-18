@@ -10,6 +10,7 @@ import {
   trashEmail,
 } from "@/lib/google.server";
 import { placeCall, sendSms } from "@/lib/twilio.server";
+import { browseWithCloudBrowser } from "@/lib/browser.server";
 
 const WRITE_TOOLS = new Set(BRIDGE_TOOLS.filter((tool) => tool.kind === "write").map((tool) => tool.name));
 const DELETE_TOOLS = new Set(BRIDGE_TOOLS.filter((tool) => tool.kind === "delete").map((tool) => tool.name));
@@ -625,6 +626,18 @@ export async function runBridgeTool({ db, tool, args = {} }) {
       return finish("success", `Cancelled event ${id}`, removed);
     } catch (error) {
       return finish("failed", `Could not cancel that: ${String(error?.message ?? error).slice(0, 160)}`, null);
+    }
+  }
+
+  if (tool === "browse_web") {
+    const url = str(args.url, 600);
+    const instruction = str(args.instruction ?? args.do, 500);
+    if (!/^https?:\/\//i.test(url)) return finish("failed", "browse_web needs an http or https address", null);
+    try {
+      const run = await browseWithCloudBrowser({ db, url, instruction });
+      return finish("success", `Browsed ${run.url}`, run);
+    } catch (error) {
+      return finish("failed", `Browser run failed: ${String(error?.message ?? error).slice(0, 160)}`, null);
     }
   }
 

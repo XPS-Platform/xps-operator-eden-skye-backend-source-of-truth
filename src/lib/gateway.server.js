@@ -6,7 +6,7 @@ const ENDPOINT = "https://ai-gateway.vercel.sh/v1/chat/completions";
 // a cheap model, then the free one as a safety net. A model that comes back empty is
 // skipped, not retried forever. Reasoning models spend budget before they answer, so they
 // get a larger token floor.
-const DEFAULT_CHAIN = ["openai/gpt-6.3-astra", "openai/gpt-5-mini", "nvidia/nemotron-3.5-lightning-free"];
+const DEFAULT_CHAIN = ["openai/gpt-6.1-sol", "openai/gpt-5-mini", "nvidia/nemotron-3.5-lightning-free"];
 const FREE_MODEL_FLOOR = 900;
 const REASONING_FLOOR = 1200;
 

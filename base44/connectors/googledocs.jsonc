@@ -1,0 +1,7 @@
+{
+  "type": "googledocs",
+  "scopes": [
+    "email",
+    "https://www.googleapis.com/auth/documents"
+  ]
+}

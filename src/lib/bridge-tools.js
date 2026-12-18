@@ -5,8 +5,67 @@ export const BRIDGE_TOOLS = [
     name: "get_agent_brief",
     kind: "read",
     description:
-      "Load who you are, your standing instructions, your skills and what is in the workspace. Call this first in every session.",
+      "Load who you are, your standing instructions, your skills, the owners you serve and what is in the workspace. Call this first in every session.",
     parameters: { type: "object", properties: {}, required: [] },
+  },
+  {
+    name: "identify_owner",
+    kind: "read",
+    description:
+      "Work out which owner is speaking, from an email, a phone number or a name, before you answer. Returns their memory if matched.",
+    parameters: {
+      type: "object",
+      properties: {
+        email: { type: "string" },
+        phone: { type: "string" },
+        name: { type: "string", description: "Name or how they introduced themselves" },
+      },
+      required: [],
+    },
+  },
+  {
+    name: "recall_owner",
+    kind: "read",
+    description: "Read one owner's full memory: role, preferences, hard limits and context.",
+    parameters: {
+      type: "object",
+      properties: { owner: { type: "string", description: "Name or owner key, e.g. chris" } },
+      required: ["owner"],
+    },
+  },
+  {
+    name: "get_benchmark_bible",
+    kind: "read",
+    description:
+      "Read the standing standards you are measured against: Base44 build standard, Twilio standard, voice standard, autonomy and escalation.",
+    parameters: { type: "object", properties: {}, required: [] },
+  },
+  {
+    name: "list_playbooks",
+    kind: "read",
+    description: "List the predefined workflows you can run, with their triggers.",
+    parameters: {
+      type: "object",
+      properties: {
+        query: { type: "string" },
+        category: { type: "string" },
+      },
+      required: [],
+    },
+  },
+  {
+    name: "run_playbook",
+    kind: "read",
+    description:
+      "Start a predefined workflow: returns its numbered steps, counts the run and logs it. Follow the steps in order.",
+    parameters: {
+      type: "object",
+      properties: {
+        id: { type: "string" },
+        name: { type: "string", description: "Exact playbook name" },
+      },
+      required: [],
+    },
   },
   {
     name: "search_templates",
@@ -109,6 +168,20 @@ export const BRIDGE_TOOLS = [
         notes: { type: "string" },
       },
       required: ["id"],
+    },
+  },
+  {
+    name: "read_web_page",
+    kind: "read",
+    description:
+      "Open a public web page and return a short summary, or the answer to one question about it. Use it when you need current facts you do not already hold.",
+    parameters: {
+      type: "object",
+      properties: {
+        url: { type: "string", description: "http or https address" },
+        question: { type: "string", description: "What you need from the page" },
+      },
+      required: ["url"],
     },
   },
 ];

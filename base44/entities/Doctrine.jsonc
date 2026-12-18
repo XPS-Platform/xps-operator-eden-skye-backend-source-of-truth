@@ -1,0 +1,65 @@
+{
+  "name": "Doctrine",
+  "type": "object",
+  "description": "One section of her benchmark bible: the standing standard she is measured against.",
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "section": {
+      "type": "string",
+      "description": "Grouping, e.g. Base44 standard"
+    },
+    "body": {
+      "type": "string",
+      "description": "The standard itself, written as instructions"
+    },
+    "order": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "title",
+    "body"
+  ],
+  "rls": {
+    "create": {},
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

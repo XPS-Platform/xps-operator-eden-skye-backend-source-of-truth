@@ -1,0 +1,92 @@
+{
+  "name": "Memory",
+  "type": "object",
+  "description": "A standing memory about one of the owners: who they are, how to recognise them, and how they want to be handled.",
+  "properties": {
+    "owner_key": {
+      "type": "string",
+      "description": "Short handle, e.g. chris"
+    },
+    "display_name": {
+      "type": "string"
+    },
+    "role": {
+      "type": "string",
+      "description": "Their role in the business"
+    },
+    "aliases": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Other names she may hear"
+    },
+    "emails": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "phones": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Full numbers, any format"
+    },
+    "preferences": {
+      "type": "string",
+      "description": "How they want to be spoken to and served"
+    },
+    "never_do": {
+      "type": "string",
+      "description": "Hard limits for this person"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Context she should always carry"
+    }
+  },
+  "required": [
+    "display_name"
+  ],
+  "rls": {
+    "create": {},
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

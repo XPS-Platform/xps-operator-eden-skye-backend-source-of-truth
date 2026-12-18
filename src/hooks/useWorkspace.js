@@ -39,6 +39,24 @@ export const useActions = (limit = 60) =>
     queryFn: () => page(base44.entities.AgentAction, { sort: "-created_date", limit }),
   });
 
+export const useMemories = () =>
+  useQuery({
+    queryKey: ["memories"],
+    queryFn: () => page(base44.entities.Memory, { sort: "created_date", limit: 20 }),
+  });
+
+export const usePlaybooks = () =>
+  useQuery({
+    queryKey: ["playbooks"],
+    queryFn: () => page(base44.entities.Playbook, { sort: "created_date", limit: 100 }),
+  });
+
+export const useDoctrine = () =>
+  useQuery({
+    queryKey: ["doctrine"],
+    queryFn: () => page(base44.entities.Doctrine, { sort: "order", limit: 60 }),
+  });
+
 export const useWorkspaceStats = () =>
   useQuery({
     queryKey: ["workspace-stats"],

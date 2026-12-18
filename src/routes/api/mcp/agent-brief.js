@@ -7,11 +7,13 @@ export const Route = createFileRoute("/api/mcp/agent-brief")({
     handlers: {
       GET: async ({ context }) => {
         const db = context.getBase44();
-        const [profilePage, skillsPage, templateCount, appCount] = await Promise.all([
+        const [profilePage, skillsPage, templateCount, appCount, ownersPage, playbooksPage] = await Promise.all([
           db.entities.AgentProfile.filter({}, { sort: "-created_date", limit: 1 }),
           db.entities.Skill.filter({ enabled: true }, { sort: "created_date", limit: 50 }),
           db.entities.Template.count({}),
           db.entities.AppCatalog.count({}),
+          db.entities.Memory.filter({}, { sort: "created_date", limit: 20 }),
+          db.entities.Playbook.filter({ enabled: true }, { sort: "created_date", limit: 100 }),
         ]);
         const profile = profilePage.items?.[0] ?? null;
 
@@ -26,6 +28,20 @@ export const Route = createFileRoute("/api/mcp/agent-brief")({
             name: skill.name,
             description: skill.description,
             instructions: skill.instructions,
+          })),
+          owners: (ownersPage.items ?? []).map((owner) => ({
+            name: owner.display_name,
+            role: owner.role,
+            emails: owner.emails ?? [],
+            phones: owner.phones ?? [],
+            preferences: owner.preferences,
+            never_do: owner.never_do,
+            notes: owner.notes,
+          })),
+          playbooks: (playbooksPage.items ?? []).map((playbook) => ({
+            name: playbook.name,
+            trigger: playbook.trigger,
+            steps: playbook.steps,
           })),
           workspace: { templates: templateCount, apps: appCount },
         });

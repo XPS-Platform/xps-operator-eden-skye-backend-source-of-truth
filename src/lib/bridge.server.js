@@ -9,6 +9,7 @@ const clamp = (value, fallback, min, max) => {
   if (!Number.isFinite(n)) return fallback;
   return Math.min(Math.max(Math.round(n), min), max);
 };
+const digits = (value) => String(value ?? "").replace(/\D/g, "").slice(-10);
 const tagList = (tags) =>
   Array.isArray(tags)
     ? tags
@@ -64,6 +65,9 @@ export async function runBridgeTool({ db, tool, args = {} }) {
 
   if (tool === "get_agent_brief") {
     const skills = await db.entities.Skill.filter({ enabled: true }, { sort: "created_date", limit: 50 });
+    const owners = await db.entities.Memory.filter({}, { sort: "created_date", limit: 20 });
+    const playbooks = await db.entities.Playbook.filter({ enabled: true }, { sort: "created_date", limit: 100 });
+    const doctrine = await db.entities.Doctrine.count({});
     const templateCount = await db.entities.Template.count({});
     const appCount = await db.entities.AppCatalog.count({});
     return finish("success", "Loaded her operating brief", {
@@ -78,6 +82,18 @@ export async function runBridgeTool({ db, tool, args = {} }) {
         description: skill.description,
         instructions: skill.instructions,
       })),
+      owners: (owners.items ?? []).map((owner) => ({
+        name: owner.display_name,
+        role: owner.role,
+        preferences: owner.preferences,
+        never_do: owner.never_do,
+      })),
+      playbooks: (playbooks.items ?? []).map((playbook) => ({
+        name: playbook.name,
+        trigger: playbook.trigger,
+      })),
+      standards_count: doctrine,
+      next: "Call get_benchmark_bible for the standards, then identify_owner before you act.",
       workspace: { templates: templateCount, apps: appCount },
     });
   }
@@ -220,6 +236,148 @@ export async function runBridgeTool({ db, tool, args = {} }) {
     const updated = await db.entities.AppCatalog.update(id, patch).catch(() => null);
     if (!updated) return finish("failed", "That app could not be found", null);
     return finish("success", `Updated “${updated.name}”`, { id: updated.id, name: updated.name });
+  }
+
+  if (tool === "identify_owner") {
+    const email = str(args.email, 200).toLowerCase();
+    const phone = digits(args.phone);
+    const name = str(args.name ?? args.speaker, 120).toLowerCase();
+    const page = await db.entities.Memory.filter({}, { sort: "created_date", limit: 50 });
+    const memories = page.items ?? [];
+
+    let match = null;
+    if (email) match = memories.find((entry) => (entry.emails ?? []).some((value) => String(value).toLowerCase() === email));
+    if (!match && phone) match = memories.find((entry) => (entry.phones ?? []).some((value) => digits(value) === phone));
+    if (!match && name.length > 1) {
+      match =
+        memories.find((entry) =>
+          [entry.display_name, ...(entry.aliases ?? [])].some((value) => String(value || "").toLowerCase() === name),
+        ) ?? null;
+    }
+
+    const summary = match
+      ? `Identified ${match.display_name}`
+      : `Could not identify the speaker — ${memories.length} owner${memories.length === 1 ? "" : "s"} on file`;
+
+    return finish("success", summary, {
+      identified: Boolean(match),
+      owner: match
+        ? {
+            owner_key: match.owner_key,
+            name: match.display_name,
+            role: match.role,
+            preferences: match.preferences,
+            never_do: match.never_do,
+            notes: match.notes,
+          }
+        : null,
+      known_owners: memories.map((entry) => entry.display_name),
+      ask: match ? null : "Ask which owner this is, once, then continue. Never ask twice in one session.",
+    });
+  }
+
+  if (tool === "recall_owner") {
+    const wanted = str(args.owner, 120).toLowerCase();
+    const page = await db.entities.Memory.filter({}, { sort: "created_date", limit: 50 });
+    const owner = (page.items ?? []).find((entry) =>
+      [entry.owner_key, entry.display_name, ...(entry.aliases ?? [])].some(
+        (value) => String(value || "").toLowerCase() === wanted,
+      ),
+    );
+    if (!owner) return finish("failed", `No memory for “${str(args.owner, 120)}”`, null);
+    return finish("success", `Recalled ${owner.display_name}`, {
+      owner_key: owner.owner_key,
+      name: owner.display_name,
+      role: owner.role,
+      aliases: owner.aliases ?? [],
+      emails: owner.emails ?? [],
+      phones: owner.phones ?? [],
+      preferences: owner.preferences,
+      never_do: owner.never_do,
+      notes: owner.notes,
+    });
+  }
+
+  if (tool === "get_benchmark_bible") {
+    const page = await db.entities.Doctrine.filter({}, { sort: "order", limit: 60 });
+    const sections = (page.items ?? []).map((entry) => ({
+      title: entry.title,
+      section: entry.section,
+      standard: entry.body,
+    }));
+    return finish("success", `Loaded ${sections.length} standards`, { count: sections.length, sections });
+  }
+
+  if (tool === "list_playbooks") {
+    const query = str(args.query ?? args.q, 120).toLowerCase();
+    const category = str(args.category, 80).toLowerCase();
+    const page = await db.entities.Playbook.filter({ enabled: true }, { sort: "created_date", limit: 100 });
+    let items = page.items ?? [];
+    if (category) items = items.filter((entry) => (entry.category || "").toLowerCase() === category);
+    if (query) {
+      items = items.filter((entry) =>
+        `${entry.name} ${entry.trigger} ${entry.category} ${entry.steps}`.toLowerCase().includes(query),
+      );
+    }
+    return finish("success", `Found ${items.length} playbook${items.length === 1 ? "" : "s"}`, {
+      count: items.length,
+      playbooks: items.map((entry) => ({
+        id: entry.id,
+        name: entry.name,
+        trigger: entry.trigger,
+        category: entry.category,
+      })),
+    });
+  }
+
+  if (tool === "run_playbook") {
+    const id = str(args.id, 60);
+    const name = str(args.name, 200);
+    let playbook = null;
+    if (id) playbook = await db.entities.Playbook.get(id).catch(() => null);
+    else if (name) {
+      const page = await db.entities.Playbook.filter({}, { limit: 100 });
+      playbook = (page.items ?? []).find((entry) => (entry.name || "").toLowerCase() === name.toLowerCase()) ?? null;
+    }
+    if (!playbook) return finish("failed", `No playbook matched ${name || id || "that request"}`, null);
+    const runs = (playbook.runs ?? 0) + 1;
+    await db.entities.Playbook.update(playbook.id, { runs });
+    return finish("success", `Started playbook “${playbook.name}”`, {
+      id: playbook.id,
+      name: playbook.name,
+      trigger: playbook.trigger,
+      steps: playbook.steps,
+      runs,
+    });
+  }
+
+  if (tool === "read_web_page") {
+    const url = str(args.url, 600);
+    if (!/^https?:\/\//i.test(url)) return finish("failed", "read_web_page needs an http or https address", null);
+    const response = await fetch(url, { headers: { "User-Agent": "OperatorBridge/1.0" } }).catch(() => null);
+    if (!response || !response.ok) {
+      return finish("failed", `Could not open ${url}`, null);
+    }
+    const html = await response.text();
+    const text = html
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 12000);
+    if (!text) return finish("failed", `${url} had no readable text`, null);
+    const question = str(args.question, 400);
+    const summary = await db.integrations.Core.InvokeLLM({
+      prompt: [
+        question
+          ? `Answer this from the page below, in under 120 words: ${question}`
+          : "Summarise this page in under 120 words, keeping names, numbers and dates.",
+        `Page: ${url}`,
+        text,
+      ].join("\n\n"),
+    });
+    return finish("success", `Read ${url}`, { url, summary: String(summary ?? "").slice(0, 2000) });
   }
 
   return finish("failed", `“${tool}” is not wired yet`, null);

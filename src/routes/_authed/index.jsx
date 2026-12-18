@@ -9,7 +9,15 @@ import ActivityFeed from "@/components/activity/ActivityFeed";
 import AgentSummaryCard from "@/components/agent/AgentSummaryCard";
 import TemplateCard from "@/components/templates/TemplateCard";
 import AppCard from "@/components/apps/AppCard";
-import { useActions, useAgentProfile, useApps, useSkills, useTemplates, useWorkspaceStats } from "@/hooks/useWorkspace";
+import {
+  useActions,
+  useAgentProfile,
+  useApps,
+  useMemories,
+  useSkills,
+  useTemplates,
+  useWorkspaceStats,
+} from "@/hooks/useWorkspace";
 import { toFeedItem } from "@/lib/format";
 
 export const Route = createFileRoute("/_authed/")({
@@ -27,6 +35,7 @@ function ControlRoom() {
   const { data: apps } = useApps();
   const { data: actions } = useActions(6);
   const { data: stats } = useWorkspaceStats();
+  const { data: memories } = useMemories();
 
   const agent = profile
     ? {
@@ -95,20 +104,55 @@ function ControlRoom() {
           <ActivityFeed items={feed} />
         </Panel>
 
-        <Panel title="Her profile" action={<span className="eyebrow">Tavus</span>}>
-          {agent ? (
-            <AgentSummaryCard agent={agent} />
-          ) : (
-            <div className="p-5">
-              <p className="text-[13px] text-muted-foreground">She has no profile yet.</p>
-              <Button asChild variant="outline" size="sm" className="mt-3 w-full border-border/80">
-                <Link to="/agent">
-                  <Plus className="mr-1.5 h-3.5 w-3.5" /> Create her profile
-                </Link>
-              </Button>
-            </div>
-          )}
-        </Panel>
+        <div className="space-y-4">
+          <Panel title="Her profile" action={<span className="eyebrow">Tavus</span>}>
+            {agent ? (
+              <AgentSummaryCard agent={agent} />
+            ) : (
+              <div className="p-5">
+                <p className="text-[13px] text-muted-foreground">She has no profile yet.</p>
+                <Button asChild variant="outline" size="sm" className="mt-3 w-full border-border/80">
+                  <Link to="/agent">
+                    <Plus className="mr-1.5 h-3.5 w-3.5" /> Create her profile
+                  </Link>
+                </Button>
+              </div>
+            )}
+          </Panel>
+
+          <Panel
+            title="Owners she knows"
+            action={
+              <Link to="/memory" className="text-[11.5px] text-muted-foreground transition-colors hover:text-foreground">
+                Manage
+              </Link>
+            }
+          >
+            <ul className="divide-y divide-border/60">
+              {(memories ?? []).map((memory) => {
+                const reachable = (memory.emails ?? []).length > 0 || (memory.phones ?? []).length > 0;
+                return (
+                  <li key={memory.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] text-foreground">{memory.display_name}</p>
+                      <p className="truncate text-[11px] text-muted-foreground">{memory.role || "Owner"}</p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] ${
+                        reachable ? "border-primary/35 text-primary" : "border-amber-400/35 text-amber-300"
+                      }`}
+                    >
+                      {reachable ? "recognised" : "name only"}
+                    </span>
+                  </li>
+                );
+              })}
+              {!(memories ?? []).length ? (
+                <li className="px-5 py-4 text-[12.5px] text-muted-foreground">No owners saved yet.</li>
+              ) : null}
+            </ul>
+          </Panel>
+        </div>
       </section>
 
       <section className="space-y-4">

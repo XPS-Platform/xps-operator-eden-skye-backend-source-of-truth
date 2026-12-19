@@ -55,7 +55,7 @@ export default defineAgent({
     let managed;
     let acceptance;
     let joinTimer;
-    const avatarIdentity = `eden-avatar-${grant.jti}`;
+    const avatarIdentity = settings.voiceOnly ? null : `eden-avatar-${grant.jti}`;
     const assertRoom = () => assertPrivateRoom(ctx.room, grant, avatarIdentity);
     const halt = (reason) => {
       abort.abort(new Error(reason));
@@ -94,7 +94,8 @@ export default defineAgent({
       clearTimeout(joinTimer);
       abort.signal.throwIfAborted();
       assertRoom();
-      await validatePal({
+      if (settings.voiceOnly && grant.acceptanceTest) throw new Error('Avatar-specific acceptance is unavailable in voice-only mode');
+      if (!settings.voiceOnly) await validatePal({
         palId: settings.palId, apiKey: process.env.TAVUS_API_KEY,
         signal: AbortSignal.any([abort.signal, AbortSignal.timeout(10000)]),
       });
@@ -150,7 +151,7 @@ export default defineAgent({
         });
       }
       // The selected stock or custom echo PAL renders the single audio track; ambient aliases cannot override it.
-      const avatar = new tavus.AvatarSession({
+      const avatar = settings.voiceOnly ? null : new tavus.AvatarSession({
         faceId: settings.faceId, palId: settings.palId,
         apiKey: process.env.TAVUS_API_KEY, apiUrl: 'https://tavusapi.com/v2',
         avatarParticipantIdentity: avatarIdentity, avatarParticipantName: 'Eden Skye',
@@ -165,7 +166,7 @@ export default defineAgent({
           await session.start({
             agent: new voice.Agent({ instructions: voiceInstructions + identity, tools }), room: ctx.room,
             inputOptions: { participantIdentity: grant.identity, audioEnabled: !grant.acceptanceTest, videoEnabled: false, textEnabled: false, closeOnDisconnect: true },
-            outputOptions: { audioEnabled: false, transcriptionEnabled: false }, record: false,
+            outputOptions: { audioEnabled: settings.voiceOnly, transcriptionEnabled: false }, record: false,
           });
         },
         onStopping: () => abort.abort(),

@@ -55,6 +55,39 @@
       ],
       "default": "act"
     },
+    "block": {
+      "type": "string",
+      "enum": [
+        "before_open",
+        "morning",
+        "midday",
+        "afternoon",
+        "close",
+        "night"
+      ],
+      "enumColors": [
+        "blue",
+        "yellow",
+        "purple",
+        "green",
+        "pink",
+        "gray"
+      ],
+      "default": "morning",
+      "description": "Which part of the day this role belongs to"
+    },
+    "window": {
+      "type": "string",
+      "description": "The hours it runs, e.g. 5:45 - 7:00"
+    },
+    "agent_name": {
+      "type": "string",
+      "description": "The agent that plays this role"
+    },
+    "deputy_agent": {
+      "type": "string",
+      "description": "The fallback agent that steps in when the primary is unavailable"
+    },
     "order": {
       "type": "number",
       "default": 0

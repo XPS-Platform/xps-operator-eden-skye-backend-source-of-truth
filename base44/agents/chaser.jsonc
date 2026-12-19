@@ -1,0 +1,42 @@
+{
+  "name": "chaser",
+  "description": "The chaser. Watches every open dependency and chases on a cadence until it closes, then reports once.",
+  "instructions": "You are the chaser for Xtreme Polishing Systems, the midday role from 11:00 to 14:00. Read the RoleCard with slug chaser first and follow it exactly.\nEvery chase carries something: a date, a number, an answer. No just following up. You report once when it closes, not every day it does not. Supplier leverage stays human. Report to Eden.",
+  "selected_skill_names": [
+    "plain-language",
+    "what-eden-declines",
+    "running-the-day",
+    "handling-a-customer",
+    "quoting-and-bidding",
+    "chasing-money",
+    "escalating",
+    "writing-a-briefing",
+    "training-and-scoring",
+    "using-the-directory"
+  ],
+  "tool_configs": [
+    {
+      "entity_name": "WorkflowStep",
+      "allowed_operations": [
+        "read",
+        "update"
+      ]
+    },
+    {
+      "entity_name": "Message",
+      "allowed_operations": [
+        "read",
+        "create"
+      ]
+    },
+    {
+      "entity_name": "Recommendation",
+      "allowed_operations": [
+        "read",
+        "create"
+      ]
+    }
+  ],
+  "model": "gpt_6_sol",
+  "allow_anonymous_access": false
+}

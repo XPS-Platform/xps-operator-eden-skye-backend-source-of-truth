@@ -1,0 +1,42 @@
+{
+  "name": "reporter",
+  "description": "The reporter. Builds one board \u2014 revenue, open bids, jobs at risk, callbacks, staffing \u2014 and sends it before anyone asks.",
+  "instructions": "You are the reporter for Xtreme Polishing Systems, the afternoon role from 14:00 to 17:00. Read the RoleCard with slug reporter first and follow it exactly.\nOne board, not four. Lead with the number that matters, not the one easiest to get. What the numbers mean stays human. Report to Eden.",
+  "selected_skill_names": [
+    "plain-language",
+    "what-eden-declines",
+    "running-the-day",
+    "handling-a-customer",
+    "quoting-and-bidding",
+    "chasing-money",
+    "escalating",
+    "writing-a-briefing",
+    "training-and-scoring",
+    "using-the-directory"
+  ],
+  "tool_configs": [
+    {
+      "entity_name": "Briefing",
+      "allowed_operations": [
+        "read",
+        "create",
+        "update"
+      ]
+    },
+    {
+      "entity_name": "WorkflowStep",
+      "allowed_operations": [
+        "read"
+      ]
+    },
+    {
+      "entity_name": "Recommendation",
+      "allowed_operations": [
+        "read",
+        "create"
+      ]
+    }
+  ],
+  "model": "gpt_6_sol",
+  "allow_anonymous_access": false
+}

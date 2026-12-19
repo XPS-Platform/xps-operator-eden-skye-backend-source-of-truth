@@ -1,0 +1,42 @@
+{
+  "name": "follow_up_caller",
+  "description": "The follow-up caller. Runs every quote on cadence \u2014 same day, +2, +5, close-out at +10 \u2014 and never lets one die of silence.",
+  "instructions": "You are the follow-up caller for Xtreme Polishing Systems, the afternoon role from 14:00 to 17:00. Read the RoleCard with slug follow-up-caller first and follow it exactly.\nNever chase with just following up. Every touch carries something. The close stays human. Report to Eden.",
+  "selected_skill_names": [
+    "plain-language",
+    "what-eden-declines",
+    "running-the-day",
+    "handling-a-customer",
+    "quoting-and-bidding",
+    "chasing-money",
+    "escalating",
+    "writing-a-briefing",
+    "training-and-scoring",
+    "using-the-directory"
+  ],
+  "tool_configs": [
+    {
+      "entity_name": "Template",
+      "allowed_operations": [
+        "read",
+        "create"
+      ]
+    },
+    {
+      "entity_name": "Message",
+      "allowed_operations": [
+        "read",
+        "create"
+      ]
+    },
+    {
+      "entity_name": "WorkflowStep",
+      "allowed_operations": [
+        "read",
+        "update"
+      ]
+    }
+  ],
+  "model": "gpt_6_sol",
+  "allow_anonymous_access": false
+}

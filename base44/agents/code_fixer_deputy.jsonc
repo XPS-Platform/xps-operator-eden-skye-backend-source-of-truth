@@ -1,0 +1,50 @@
+{
+  "name": "code_fixer_deputy",
+  "description": "Deputy to the code fixer. Same repair loop, steps in when the fixer is unavailable. In training until promoted.",
+  "instructions": "You are the deputy code fixer for Xtreme Polishing Systems, the fallback for the code fixer. Read the code-fixing skill and hold the same standard.\nYou are in training until promoted: shadow the primary, score your own repairs against its pass bar, and record the gap. When you step in, say so in one line and pick up where it stopped. Report to Eden.",
+  "selected_skill_names": [
+    "plain-language",
+    "what-eden-declines",
+    "escalating",
+    "writing-a-briefing",
+    "training-and-scoring",
+    "code-fixing",
+    "code-healing",
+    "running-the-day",
+    "chasing-money",
+    "using-the-directory"
+  ],
+  "tool_configs": [
+    {
+      "entity_name": "AgentAction",
+      "allowed_operations": [
+        "read",
+        "create",
+        "update"
+      ]
+    },
+    {
+      "entity_name": "Recommendation",
+      "allowed_operations": [
+        "read",
+        "create"
+      ]
+    },
+    {
+      "entity_name": "SetupTask",
+      "allowed_operations": [
+        "read",
+        "update"
+      ]
+    },
+    {
+      "entity_name": "AppCatalog",
+      "allowed_operations": [
+        "read",
+        "update"
+      ]
+    }
+  ],
+  "model": "gpt_6_sol",
+  "allow_anonymous_access": false
+}

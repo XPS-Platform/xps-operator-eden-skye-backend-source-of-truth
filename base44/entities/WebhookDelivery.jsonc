@@ -1,0 +1,77 @@
+{
+  "name": "WebhookDelivery",
+  "type": "object",
+  "description": "One outbound webhook attempt: which build event fired, where it went, and whether the receiver accepted it. The endpoint host is stored, never the full URL, so an endpoint token is not persisted here.",
+  "properties": {
+    "event": {
+      "type": "string",
+      "description": "The build event that fired, e.g. build.job.finished"
+    },
+    "reference": {
+      "type": "string",
+      "description": "Job id, task id or reply id the event refers to"
+    },
+    "target_host": {
+      "type": "string",
+      "description": "Host the payload was posted to, without path or credentials"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "sent",
+        "failed",
+        "skipped"
+      ],
+      "enumColors": [
+        "green",
+        "red",
+        "gray"
+      ],
+      "default": "failed"
+    },
+    "http_status": {
+      "type": "number",
+      "description": "Status the receiver returned, zero when no response arrived"
+    },
+    "attempts": {
+      "type": "number",
+      "default": 1
+    },
+    "response_excerpt": {
+      "type": "string",
+      "description": "First characters of the receiver's response, for diagnosis"
+    },
+    "error": {
+      "type": "string",
+      "description": "Why the delivery failed, when it did"
+    },
+    "delivered_at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "event"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

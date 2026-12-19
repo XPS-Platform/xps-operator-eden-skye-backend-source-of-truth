@@ -36,7 +36,7 @@ async function livekitJwt({ apiKey, apiSecret, identity, name, ttl, video }) {
 }
 
 // Must match integrations/eden-livekit/src/admission.js claimsSchema exactly.
-export function issueTicket({ privateKey, subject, room, identity, tools, ttlSeconds = 600, acceptanceTest }) {
+export function issueTicket({ privateKey, subject, room, identity, tools, ttlSeconds = 600, acceptanceTest, voiceMix }) {
   if (!Number.isInteger(ttlSeconds) || ttlSeconds < 1 || ttlSeconds > MAX_TTL) throw new Error("Admission lifetime must be between 1 and 900 seconds");
   if (acceptanceTest !== undefined && (acceptanceTest !== "knowledge-v1" || ttlSeconds > 120 || !tools.includes("search_knowledge"))) throw new Error("Invalid acceptance mode");
   const now = epoch();
@@ -51,6 +51,7 @@ export function issueTicket({ privateKey, subject, room, identity, tools, ttlSec
     exp: now + ttlSeconds,
     tools,
     ...(acceptanceTest ? { acceptanceTest } : {}),
+    ...(voiceMix ? { voiceMix } : {}),
   };
   const key = createPrivateKey(privateKey);
   if (key.asymmetricKeyType !== "ed25519") throw new Error("An Ed25519 private key is required");
@@ -88,7 +89,7 @@ async function twirp({ url, apiKey, apiSecret, method, body, room, allowNotFound
 }
 
 // One call: room, explicit dispatch with the signed ticket, caller join token, stored grant.
-export async function admitEden({ base44, subject, displayName, tools, acceptanceTest }) {
+export async function admitEden({ base44, subject, displayName, tools, acceptanceTest, voiceMix }) {
   if (!(await isCurrentAdmin(base44, subject))) throw new Error("Live session access denied");
   const cfg = edenConfig();
   const missing = ["url", "apiKey", "apiSecret", "privateKey", "hostToken"].filter((key) => !cfg[key]);
@@ -96,7 +97,7 @@ export async function admitEden({ base44, subject, displayName, tools, acceptanc
 
   const room = `${ROOM_PREFIX}${randomUUID()}`;
   const identity = `caller-${randomUUID()}`;
-  const ttl = acceptanceTest === "knowledge-v1" ? 120 : 600;
+  const ttl = acceptanceTest === "knowledge-v1" || voiceMix ? 120 : 600;
   const { ticket, claims } = issueTicket({
     privateKey: cfg.privateKey,
     subject,
@@ -105,6 +106,7 @@ export async function admitEden({ base44, subject, displayName, tools, acceptanc
     tools,
     ttlSeconds: ttl,
     acceptanceTest,
+    voiceMix,
   });
   const accessToken = randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "");
 

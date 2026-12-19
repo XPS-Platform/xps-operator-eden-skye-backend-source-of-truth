@@ -5,7 +5,7 @@ import { voiceInstructions as style } from '../src/eden-voice.js';
 import { loadConfig } from '../src/config.js';
 const src=readFileSync(new URL('../src/worker.js',import.meta.url),'utf8');
 test('Only the speaking agent receives the conversation style and the tool backend stays separate',()=>{
-  assert.match(src,/new voice\.Agent\(\{ instructions: voiceInstructions \+ identity, tools/);
+  assert.match(src,/new voice\.Agent\(\{ instructions: voiceInstructions \+ identity \+ styleMix, tools/);
   assert.match(src,/instructions: backendInstructions \+ identity/);
   assert.ok(src.indexOf("const preflight = await client.call") < src.indexOf("new voice.AgentSession"));
   assert.ok(style.includes("use the new detail in the next sentence"));

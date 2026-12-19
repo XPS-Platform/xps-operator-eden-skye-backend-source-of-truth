@@ -12,6 +12,12 @@ const safeEqual = (a, b) => {
   return diff === 0;
 };
 
+// For senders that cannot set headers, the passphrase can arrive as ?key=.
+export const matchesBridgeSecret = (value) => {
+  const expected = bridgeSecret();
+  return Boolean(expected && value && safeEqual(value, expected));
+};
+
 // Tavus sends the shared passphrase either as x-bridge-secret or as a bearer token.
 // Returning null makes verifyCaller answer 401.
 export async function verifyBridgeRequest({ request }) {

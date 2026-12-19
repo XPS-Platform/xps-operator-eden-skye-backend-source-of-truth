@@ -1,0 +1,126 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { runDocumentRefresh, acquireLease, excludedName, containsCredential, readBounded, SOURCE_FOLDERS, CANONICAL_FOLDER, SYNC_SCOPE } from "../src/lib/xps-document-sync.server.js";
+
+const clone=v=>structuredClone(v);
+function matches(row,q){
+  return Object.entries(q).every(([k,v])=>{
+    if(v&&typeof v==="object"){
+      if("$in"in v)return v.$in.includes(row[k]);
+      if("$lte"in v)return row[k]<=v.$lte;
+      if("$gt"in v)return row[k]>v.$gt;
+    }
+    return row[k]===v;
+  });
+}
+function entity(initial=[]){
+  const rows=clone(initial);
+  return {rows,
+    async filter(q,{limit=100}={}){const all=rows.filter(r=>matches(r,q));return{items:clone(all.slice(0,limit)),has_more:all.length>limit,next_cursor:null};},
+    async get(id){const r=rows.find(x=>x.id===id);if(!r)throw new Error("not found");return clone(r);},
+    async create(data){const r={...clone(data),id:"row-"+rows.length};rows.push(r);return clone(r);},
+    async update(id,data){const r=rows.find(x=>x.id===id);if(!r)throw new Error("not found");Object.assign(r,clone(data));return clone(r);},
+    async updateMany(q,data){assert.equal(typeof q.id,"string");const found=rows.filter(r=>matches(r,q));found.forEach(r=>Object.assign(r,clone(data.$set)));return{success:true,updated:found.length,has_more:false};}
+  };
+}
+function fixture(options={}){
+  const entities={XpsDocument:entity(),XpsDocumentVersion:entity(),XpsDocumentSyncRun:entity(),
+    XpsDocumentSyncControl:entity([{id:"control",scope:SYNC_SCOPE,enabled:true,lease_owner:"",lease_expires_at:0,last_full_at:0,last_integrity_at:0}])};
+  let sourceExists=true,uploads=0,metadataReads=0;
+  const bytes=new TextEncoder().encode(options.content??"Approved document\n");
+  const meta={id:"source-1",name:"guide.md",mimeType:"text/markdown",parents:[SOURCE_FOLDERS[0].id],
+    version:"1",modifiedTime:"2026-12-18T12:00:00Z",size:String(bytes.length),capabilities:{canDownload:true}};
+  const blobs=new Map();
+  const base44={asServiceRole:{entities,connectors:{getConnection:async()=>({accessToken:"fake-test-oauth"})},
+    integrations:{Core:{
+      UploadPrivateFile:async({file})=>{uploads+=1;const id="private/"+uploads;blobs.set(id,new Uint8Array(await file.arrayBuffer()));return{file_uri:id};},
+      CreateFileSignedUrl:async({file_uri})=>({signed_url:"https://snapshot.invalid/"+file_uri}),
+    }}}};
+  const fetch=async(input,init={})=>{
+    const url=new URL(input);
+    if(url.hostname==="snapshot.invalid"){
+      assert.equal(init.headers?.Authorization,undefined);
+      const saved=blobs.get(url.pathname.slice(1));
+      return new Response(options.corruptSnapshot?"wrong":saved);
+    }
+    assert.equal(url.hostname,"www.googleapis.com");
+    assert.equal(init.headers.Authorization,"Bearer fake-test-oauth");assert.equal(init.redirect,"error");
+    const id=url.pathname.split("/").at(-1);
+    if(SOURCE_FOLDERS.some(f=>f.id===id))return Response.json({id,mimeType:"application/vnd.google-apps.folder",parents:[options.badRoot?"other-parent":CANONICAL_FOLDER],trashed:false});
+    if(id==="files"){
+      if(options.listFailure) return new Response("",{status:403});
+      const first=url.searchParams.get("q").includes(SOURCE_FOLDERS[0].id);
+      return Response.json({files:sourceExists&&first?[meta]:[]});
+    }
+    assert.equal(id,"source-1");
+    if(url.searchParams.get("alt")==="media")return new Response(bytes);
+    metadataReads+=1;
+    return Response.json({...meta,version:options.sourceRace?"2":"1",parents:options.sourceMove?["other-folder"]:meta.parents});
+  };
+  return {base44,entities,fetch,blobs,get uploads(){return uploads;},get metadataReads(){return metadataReads;},removeSource(){sourceExists=false;}};
+}
+async function withFetch(f,fn){
+  const previous=globalThis.fetch;globalThis.fetch=f.fetch;
+  try{return await fn();}finally{globalThis.fetch=previous;}
+}
+
+test("private snapshot is hash-verified and repeat run creates no duplicate version",async()=>{
+  const f=fixture();
+  await withFetch(f,async()=>{
+    const first=await runDocumentRefresh(f.base44,"auto");
+    assert.equal(first.status,"completed");assert.equal(first.snapshots_created,1);assert.equal(first.snapshots_verified,1);
+    assert.equal(first.full_reconciled,true);assert.equal(first.integrity_verified,true);
+    const second=await runDocumentRefresh(f.base44,"auto");
+    assert.equal(second.status,"completed");assert.equal(second.snapshots_created,0);assert.equal(f.uploads,1);
+    assert.equal(f.entities.XpsDocumentVersion.rows.length,1);
+    const version=f.entities.XpsDocumentVersion.rows[0];
+    assert.equal(version.sha256,createHash("sha256").update(f.blobs.get(version.file_uri)).digest("hex"));
+    assert.equal(f.entities.XpsDocumentSyncControl.rows[0].lease_expires_at,0);
+  });
+});
+
+test("source disappearance creates tombstone and retains private version",async()=>{
+  const f=fixture();
+  await withFetch(f,async()=>{
+    await runDocumentRefresh(f.base44);f.removeSource();
+    const result=await runDocumentRefresh(f.base44,"reconcile");
+    assert.equal(result.status,"completed");assert.equal(f.entities.XpsDocument.rows[0].source_status,"missing");
+    assert.equal(f.entities.XpsDocumentVersion.rows.length,1);assert.equal(f.blobs.size,1);
+  });
+});
+
+test("source version race and move fail before any private upload",async()=>{
+  for(const option of[{sourceRace:true},{sourceMove:true},{badRoot:true}]){
+    const f=fixture(option);
+    await withFetch(f,async()=>{const r=await runDocumentRefresh(f.base44);assert.equal(r.status,"failed");assert.equal(f.uploads,0);assert.equal(f.entities.XpsDocumentSyncControl.rows[0].last_full_at,0);});
+  }
+});
+
+test("failed scan and failed hash verification cannot report successful reconciliation",async()=>{
+  for(const option of[{listFailure:true},{corruptSnapshot:true}]){
+    const f=fixture(option);
+    await withFetch(f,async()=>{
+      const r=await runDocumentRefresh(f.base44);assert.equal(r.status,"failed");assert.equal(r.integrity_verified,false);
+      assert.equal(f.entities.XpsDocumentSyncControl.rows[0].last_full_at,0);
+      assert.equal(f.entities.XpsDocumentSyncControl.rows[0].lease_expires_at,0);
+      assert.equal(f.entities.XpsDocumentSyncRun.rows.at(-1).status,"failed");
+    });
+  }
+});
+
+test("one scalar-ID lease permits only one simultaneous writer",async()=>{
+  const c=entity([{id:"fixed",enabled:true,lease_expires_at:0}]),row=c.rows[0];
+  const results=await Promise.all([acquireLease(c,row,"a",1),acquireLease(c,row,"b",1)]);
+  assert.equal(results.filter(Boolean).length,1);assert.ok(["a","b"].includes(c.rows[0].lease_owner));
+});
+
+test("sensitive names and content are excluded; response bytes are bounded",async()=>{
+  for(const n of[".env","eden-private.pem","ADMIN Notes.md","credentials.json","Secrets.txt"])assert.equal(excludedName(n),true);
+  assert.equal(excludedName("Enterprise-Architecture-and-Approval-Package.md"),false);
+  assert.equal(containsCredential(new TextEncoder().encode("-----BEGIN PRIVATE KEY-----"),"text/plain"),true);
+  assert.equal(containsCredential(new TextEncoder().encode("Ordinary knowledge"),"text/plain"),false);
+  await assert.rejects(readBounded(new Response("a".repeat(65)),64),/FILE_TOO_LARGE/);
+  const f=fixture({content:"-----BEGIN PRIVATE KEY-----"});
+  await withFetch(f,async()=>{const r=await runDocumentRefresh(f.base44);assert.equal(r.status,"failed");assert.equal(f.uploads,0);assert.ok(r.error_codes.includes("SENSITIVE_CONTENT_EXCLUDED"));});
+});

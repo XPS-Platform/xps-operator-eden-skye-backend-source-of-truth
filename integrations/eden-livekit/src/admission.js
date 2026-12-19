@@ -4,6 +4,8 @@ import { z } from 'zod';
 export const READ_TOOLS = Object.freeze(['agent_brief', 'list_templates', 'search_knowledge']);
 export const MAX_SESSION_SECONDS = 900;
 const name = z.string().min(1).max(128);
+const fader = z.number().int().min(0).max(2);
+const voiceMixSchema = z.object({ warmth: fader, brevity: fader, space: fader }).strict();
 const claimsSchema = z.object({
   iss: z.literal('xps-operator'),
   aud: z.literal('eden-livekit'),
@@ -15,6 +17,7 @@ const claimsSchema = z.object({
   exp: z.number().int().positive(),
   tools: z.array(z.enum(READ_TOOLS)).min(1).max(READ_TOOLS.length),
   acceptanceTest: z.literal('knowledge-v1').optional(),
+  voiceMix: voiceMixSchema.optional(),
 }).strict();
 
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -25,6 +28,7 @@ function assertClaims(claims, now) {
       claims.exp - claims.iat > MAX_SESSION_SECONDS || new Set(claims.tools).size !== claims.tools.length) {
     throw new Error('Invalid or expired admission grant');
   }
+  if (claims.voiceMix && (claims.exp - claims.iat > 120 || !claims.tools.includes('agent_brief') || claims.acceptanceTest)) throw new Error('Invalid voice mixer grant');
   if (claims.acceptanceTest && (claims.exp - claims.iat > 120 || !claims.tools.includes('search_knowledge'))) throw new Error('Invalid acceptance grant');
   if (claims.identity.startsWith('eden-') || claims.identity === 'tavus-avatar-agent') {
     throw new Error('Caller identity uses a reserved agent prefix');

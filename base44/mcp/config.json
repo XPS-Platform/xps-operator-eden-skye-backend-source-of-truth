@@ -43,6 +43,39 @@
         "handler": "/api/mcp/draft-template",
         "method": "post",
         "annotations": { "read_only_hint": false, "destructive_hint": false, "idempotent_hint": false }
+      },
+      {
+        "name": "send_text",
+        "title": "Send a text message",
+        "description": "Text one person from the business number. Say what you sent in one line afterwards.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "to": { "type": "string", "description": "Mobile number in any US format" },
+            "body": { "type": "string", "description": "The message, under 1600 characters" },
+            "media_urls": { "type": "array", "items": { "type": "string" }, "description": "Optional public https image URLs for a picture message, up to 10" }
+          },
+          "required": ["to", "body"]
+        },
+        "handler": "/api/mcp/send-text",
+        "method": "post",
+        "annotations": { "read_only_hint": false, "destructive_hint": false, "idempotent_hint": false }
+      },
+      {
+        "name": "place_call",
+        "title": "Place a call",
+        "description": "Ring one number from the business number and speak a short message when they answer. It cannot listen or hold a conversation.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "to": { "type": "string", "description": "Phone number in any US format" },
+            "message": { "type": "string", "description": "What is spoken when they pick up, under 600 characters" }
+          },
+          "required": ["to", "message"]
+        },
+        "handler": "/api/mcp/place-call",
+        "method": "post",
+        "annotations": { "read_only_hint": false, "destructive_hint": false, "idempotent_hint": false }
       }
     ]
   },

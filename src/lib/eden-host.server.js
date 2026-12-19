@@ -78,6 +78,7 @@ async function twirp({ url, apiKey, apiSecret, method, body, room }) {
 
 // One call: room, explicit dispatch with the signed ticket, caller join token, stored grant.
 export async function admitEden({ base44, subject, displayName, tools }) {
+  if (!(await isCurrentAdmin(base44, subject))) throw new Error("Live session access denied");
   const cfg = edenConfig();
   const missing = ["url", "apiKey", "apiSecret", "privateKey", "hostToken"].filter((key) => !cfg[key]);
   if (missing.length) throw new Error(`Live session is not configured: ${missing.join(", ")}`);
@@ -181,6 +182,14 @@ async function grantByTicket(base44, jti) {
   return page.items?.length === 1 && !page.has_more ? page.items[0] : null;
 }
 
+export async function isCurrentAdmin(base44, subject) {
+  if (typeof subject !== "string" || !subject || subject.length > 100) return false;
+  try {
+    const user = await base44.asServiceRole.entities.User.get(subject);
+    return user?.id === subject && user.role === "admin";
+  } catch { return false; }
+}
+
 function usableGrant(record) {
   return Boolean(typeof record?.id === "string" && record.id && record.revoked === false &&
     Number.isFinite(record.expires_at) && record.expires_at > epoch());
@@ -192,7 +201,7 @@ export async function claimGrantRecord(base44, { jti, jobId }) {
   if (typeof jobId !== "string" || !jobId || jobId.length > 120 || jobId === UNCLAIMED) return false;
   const grants = base44.asServiceRole.entities.EdenGrant;
   const record = await grantByTicket(base44, jti);
-  if (!usableGrant(record)) return false;
+  if (!usableGrant(record) || !(await isCurrentAdmin(base44, record.subject))) return false;
   if (record.claimed_by === jobId) return true;
   if (record.claimed_by !== UNCLAIMED) return false;
   const result = await grants.updateMany(
@@ -203,14 +212,15 @@ export async function claimGrantRecord(base44, { jti, jobId }) {
     throw new Error("Admission claim could not be verified");
   }
   const claimed = await grantByTicket(base44, jti);
-  return usableGrant(claimed) && claimed.id === record.id && claimed.claimed_by === jobId;
+  return usableGrant(claimed) && claimed.id === record.id && claimed.claimed_by === jobId &&
+    await isCurrentAdmin(base44, claimed.subject);
 }
 
 // The record the worker's adapter turns into caller access on every tool call.
 export async function resolveGrantRecord(base44, { jti, jobId }) {
   if (typeof jobId !== "string" || !jobId || jobId.length > 120 || jobId === UNCLAIMED) return null;
   const record = await grantByTicket(base44, jti);
-  if (!usableGrant(record) || record.claimed_by !== jobId) return null;
+  if (!usableGrant(record) || record.claimed_by !== jobId || !(await isCurrentAdmin(base44, record.subject))) return null;
   return {
     subject: record.subject,
     room: record.room,
@@ -228,5 +238,5 @@ export async function grantForToken(base44, token, tool) {
   const record = page.items?.length === 1 && !page.has_more ? page.items[0] : null;
   if (!usableGrant(record) || !record.claimed_by || record.claimed_by === UNCLAIMED) return null;
   if (!Array.isArray(record.tools) || !record.tools.includes(tool)) return null;
-  return record;
+  return await isCurrentAdmin(base44, record.subject) ? record : null;
 }

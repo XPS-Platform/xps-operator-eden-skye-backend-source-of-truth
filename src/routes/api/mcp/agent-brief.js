@@ -1,3 +1,4 @@
+import { approvedProfile } from "@/lib/approved-profile";
 import { createFileRoute } from "@tanstack/react-router";
 import { requireUserRoute } from "@/lib/auth-middleware";
 
@@ -8,7 +9,7 @@ export const Route = createFileRoute("/api/mcp/agent-brief")({
       GET: async ({ context }) => {
         const db = context.getBase44();
         const [profilePage, skillsPage, templateCount, appCount, ownersPage, playbooksPage, companiesPage] = await Promise.all([
-          db.entities.AgentProfile.filter({}, { sort: "-created_date", limit: 1 }),
+          approvedProfile(db).then((profile) => ({items:[profile]})),
           db.entities.Skill.filter({ enabled: true }, { sort: "created_date", limit: 50 }),
           db.entities.Template.count({}),
           db.entities.AppCatalog.count({}),

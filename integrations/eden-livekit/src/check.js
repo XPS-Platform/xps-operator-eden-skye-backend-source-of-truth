@@ -1,5 +1,5 @@
 import { config as loadEnv } from 'dotenv';
-import { loadConfig } from './config.js';
+import { defaults, loadConfig } from './config.js';
 
 loadEnv({ path: '.env.local', quiet: true });
 try {
@@ -13,7 +13,9 @@ try {
   console.log(JSON.stringify({
     sdkImports: 'passed', mode: 'read-only', voice: config.voice, model: config.model,
     backendModel: config.backendModel, faceId: config.faceId,
-    customPal: config.palId ? 'requires authenticated echo/livekit validation at session startup' : 'stock LiveKit PAL',
+    palId: config.palId,
+    palSelection: config.palId === defaults.palId ? 'pinned stock LiveKit echo PAL' : 'custom PAL',
+    palValidation: 'authenticated echo/livekit validation required at session startup',
     maxSessionSeconds: config.maxSessionSeconds,
     configuration: config.missing.length ? 'incomplete' : 'present (not authenticated or live-tested)',
     missingVariableNames: config.missing, liveCallsMade: false,

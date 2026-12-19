@@ -1,7 +1,7 @@
 import { createPrivateKey, createPublicKey, randomUUID, sign, verify } from 'node:crypto';
 import { z } from 'zod';
 
-export const READ_TOOLS = Object.freeze(['agent_brief', 'list_templates']);
+export const READ_TOOLS = Object.freeze(['agent_brief', 'list_templates', 'search_knowledge']);
 export const MAX_SESSION_SECONDS = 900;
 const name = z.string().min(1).max(128);
 const claimsSchema = z.object({

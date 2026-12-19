@@ -15,11 +15,11 @@ export const edenStatus = createServerFn({ method: "GET" })
   });
 
 // Read scopes the worker may use. Fixed here, never chosen by the caller.
-const TOOLS = ["agent_brief", "list_templates"];
+const TOOLS = ["agent_brief", "list_templates", "search_knowledge"];
 
 export const admitEdenSession = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ tools: z.array(z.enum(TOOLS)).max(2).optional() }).optional())
+  .validator(z.object({ tools: z.array(z.enum(TOOLS)).max(3).optional() }).optional())
   .handler(async ({ data, context }) => {
     if (context.user.role !== "admin") throw new Error("Only an app admin can open a live session");
     const tools = data?.tools?.length ? data.tools : TOOLS;

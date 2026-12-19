@@ -1,3 +1,4 @@
+import { approvedProfile } from "@/lib/approved-profile";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
@@ -255,7 +256,10 @@ export const placeSignIn = createServerFn({ method: "POST" })
 
 export const getBriefing = createServerFn({ method: "GET" })
   .middleware([requireUser])
-  .handler(async ({ context }) => buildBriefing(context.getBase44().asServiceRole));
+  .handler(async ({ context }) => {
+    requireAdmin(context);
+    return buildBriefing(context.getBase44().asServiceRole);
+  });
 
 export const getBridgeStatus = createServerFn({ method: "GET" })
   .middleware([requireUser])
@@ -267,10 +271,8 @@ export const getBridgeStatus = createServerFn({ method: "GET" })
 export const startTavusSession = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
-    const page = await context
-      .getBase44()
-      .entities.AgentProfile.filter({}, { sort: "-created_date", limit: 1 });
-    const profile = page.items?.[0] ?? null;
+    requireAdmin(context);
+    const profile = await approvedProfile(context.getBase44().asServiceRole);
     return createTavusConversation({
       personaId: profile?.tavus_persona_id,
       replicaId: profile?.tavus_replica_id,

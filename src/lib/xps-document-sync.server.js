@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { INDEX_VERSION, MAX_INDEX_BYTES, buildTextChunks } from "./knowledge-core.js";
 
 // Drive owns the originals. Only these two approved folders are copied.
 // Eden Operations has its own existing 15-minute monitor.
@@ -154,14 +155,42 @@ async function inventory(drive, guard) {
   return { files, exclusions };
 }
 
-async function verifyPrivate(service, version) {
+async function verifyPrivate(service, version, maxBytes = MAX_BYTES) {
   const { signed_url: signedUrl } = await service.integrations.Core.CreateFileSignedUrl({
     file_uri: version.file_uri, expires_in: 60,
   });
   if (!signedUrl || new URL(signedUrl).protocol !== "https:") throw failure("PRIVATE_URL_INVALID");
   const response = await fetch(signedUrl, { signal: AbortSignal.timeout(10_000), redirect: "manual" });
-  const bytes = await readBounded(response);
+  const bytes = await readBounded(response, maxBytes);
   if (bytes.byteLength !== version.size_bytes || sha256(bytes) !== version.sha256) throw failure("SNAPSHOT_HASH_MISMATCH");
+  return bytes;
+}
+
+async function ensureKnowledgeIndex(service, document, version, guard, canCreate = true) {
+  if (!["text/plain", "text/markdown", "text/csv", "application/json"].includes(version.mime_type)) {
+    return { knowledge_status: "unsupported", knowledge_index_id: "", knowledge_error: "TEXT_EXTRACTION_NOT_AVAILABLE", created: false };
+  }
+  if (version.size_bytes > MAX_INDEX_BYTES) {
+    return { knowledge_status: "unsupported", knowledge_index_id: "", knowledge_error: "TEXT_INDEX_SIZE_LIMIT", created: false };
+  }
+  let index = await exactlyOne(service.entities.XpsKnowledgeIndex, { version_id: version.id, index_version: INDEX_VERSION });
+  let created = false;
+  if (!index) {
+    if (!canCreate) throw failure("KNOWLEDGE_INDEX_BUDGET_DEFERRED");
+    const bytes = await verifyPrivate(service, version, MAX_INDEX_BYTES);
+    if (containsCredential(bytes, version.mime_type)) throw failure("SENSITIVE_CONTENT_EXCLUDED");
+    let chunks;
+    try { chunks = buildTextChunks(bytes, version.mime_type); } catch { throw failure("KNOWLEDGE_TEXT_INVALID"); }
+    await guard();
+    index = await service.entities.XpsKnowledgeIndex.create({ file_id: document.file_id, version_id: version.id,
+      source_version: version.source_version, root_id: document.root_id, title: document.name,
+      mime_type: version.mime_type, sha256: version.sha256, source_modified_at: document.source_modified_at,
+      captured_at: version.captured_at, indexed_at: stamp(), index_version: INDEX_VERSION, chunks });
+    created = true;
+  }
+  if (!index?.id || index.file_id !== document.file_id || index.source_version !== document.source_version ||
+      index.sha256 !== version.sha256 || index.root_id !== document.root_id) throw failure("KNOWLEDGE_INDEX_MISMATCH");
+  return { knowledge_status: "ready", knowledge_index_id: index.id, knowledge_error: "", created };
 }
 
 export async function runDocumentRefresh(base44, mode = "auto") {
@@ -178,6 +207,7 @@ export async function runDocumentRefresh(base44, mode = "auto") {
   const weeklyDue = mode === "verify" || started - control.last_integrity_at >= WEEK;
   const report = { run_id: runId, mode, status: "running", started_at: stamp(),
     source_count: 0, snapshots_created: 0, snapshots_verified: 0, pending_count: 0,
+    knowledge_indexed: 0, knowledge_ready: 0, knowledge_unsupported: 0, knowledge_pending: 0,
     blocked_count: 0, error_codes: [], attention_codes: [], full_reconciled: false, integrity_verified: false };
   let runRecord;
   let releaseError;
@@ -221,7 +251,7 @@ export async function runDocumentRefresh(base44, mode = "auto") {
       await guard();
       if (document) {
         const changed = document.source_version !== source.source_version;
-        document = await entities.XpsDocument.update(document.id, { ...source, ...(changed ? { snapshot_status: "pending" } : {}) });
+        document = await entities.XpsDocument.update(document.id, { ...source, ...(changed ? { snapshot_status: "pending", knowledge_status: "pending", knowledge_index_id: "" } : {}) });
       } else document = await entities.XpsDocument.create({ ...source, snapshot_status: "pending" });
       try {
         let version = await exactlyOne(entities.XpsDocumentVersion, { file_id: file.id, source_version: source.source_version });
@@ -273,6 +303,20 @@ export async function runDocumentRefresh(base44, mode = "auto") {
         }
         await guard();
         await entities.XpsDocument.update(document.id, { latest_version_id: version.id, snapshot_status: "ready", last_error: "" });
+        try {
+          const { created, ...knowledge } = await ensureKnowledgeIndex(service, document, version, guard, report.knowledge_indexed < 10);
+          await guard();
+          await entities.XpsDocument.update(document.id, knowledge);
+          report.knowledge_indexed += Number(created);
+          if (knowledge.knowledge_status === "ready") report.knowledge_ready += 1;
+          else { report.knowledge_unsupported += 1; report.attention_codes.push(knowledge.knowledge_error); }
+        } catch (error) {
+          if (["LEASE_LOST", "RUN_TIME_BUDGET"].includes(error.syncCode)) throw error;
+          const code = error.syncCode || "KNOWLEDGE_INDEX_FAILED";
+          report.knowledge_pending += 1; report.attention_codes.push(code);
+          await guard();
+          await entities.XpsDocument.update(document.id, { knowledge_status: "pending", knowledge_index_id: "", knowledge_error: code });
+        }
       } catch (error) {
         const code = error.syncCode || "SNAPSHOT_OPERATION_FAILED";
         if (["LEASE_LOST", "RUN_TIME_BUDGET"].includes(code)) throw error;
@@ -301,7 +345,7 @@ export async function runDocumentRefresh(base44, mode = "auto") {
       report.full_reconciled = !report.error_codes.length && !report.pending_count && !report.blocked_count;
     }
     report.integrity_verified = weeklyDue && !report.error_codes.length && !report.pending_count && !report.blocked_count;
-    report.status = report.error_codes.length ? "failed" : report.pending_count || report.blocked_count ? "attention" : "completed";
+    report.status = report.error_codes.length ? "failed" : report.pending_count || report.blocked_count || report.knowledge_pending || report.knowledge_unsupported ? "attention" : "completed";
     report.finished_at = stamp();
     await guard();
     await entities.XpsDocumentSyncRun.update(runRecord.id, report);

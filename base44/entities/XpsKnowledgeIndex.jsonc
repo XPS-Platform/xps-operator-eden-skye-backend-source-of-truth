@@ -1,0 +1,92 @@
+{
+  "name": "XpsKnowledgeIndex",
+  "type": "object",
+  "properties": {
+    "file_id": {
+      "type": "string"
+    },
+    "version_id": {
+      "type": "string"
+    },
+    "source_version": {
+      "type": "string"
+    },
+    "root_id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "mime_type": {
+      "type": "string"
+    },
+    "sha256": {
+      "type": "string"
+    },
+    "source_modified_at": {
+      "type": "string"
+    },
+    "captured_at": {
+      "type": "string"
+    },
+    "indexed_at": {
+      "type": "string"
+    },
+    "index_version": {
+      "type": "string"
+    },
+    "chunks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "section": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "section",
+          "text"
+        ]
+      }
+    }
+  },
+  "required": [
+    "file_id",
+    "version_id",
+    "source_version",
+    "root_id",
+    "sha256",
+    "index_version",
+    "chunks"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

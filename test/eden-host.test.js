@@ -38,7 +38,7 @@ async function harness(options = {}) {
       return options.receipt ?? {success:true,updated:found.length,has_more:false};
     },
   };
-  const base44={asServiceRole:{entities:{EdenGrant:entity}}};
+  const base44={asServiceRole:{entities:{EdenGrant:entity,User:{get:async id=>{if(options.userError)throw new Error("synthetic user unavailable");return {id,role:options.role??"admin"};}}}}};
   const keys=generateKeyPairSync("ed25519");
   const values={LIVEKIT_URL:"wss://unit-test.invalid",LIVEKIT_API_KEY:"fake-key",LIVEKIT_API_SECRET:"fake-secret",
     EDEN_ADMISSION_PRIVATE_KEY:keys.privateKey.export({type:"pkcs8",format:"pem"}),EDEN_HOST_TOKEN:"fake-host-token"};
@@ -125,4 +125,15 @@ test("join-token signing failure also revokes grant and removes room",async()=>{
   const h=await harness({rows:[],failJoinSigning:true});
   await assert.rejects(admit(h),/synthetic join failure/);
   assert.equal(h.rows[0].revoked,true);assert.ok(h.requests.includes("RoomService/DeleteRoom"));
+});
+
+test("current nonadmin, deleted or unavailable users cannot claim, resolve, read or admit",async()=>{
+  for(const options of [{role:"user"},{userError:true}]) {
+    const h=await harness({...options,rows:[grant({claimed_by:"job-A"})]});
+    assert.equal(await h.host.claimGrantRecord(h.base44,{jti:"ticket-1",jobId:"job-A"}),false);
+    assert.equal(await h.host.resolveGrantRecord(h.base44,{jti:"ticket-1",jobId:"job-A"}),null);
+    assert.equal(await h.host.grantForToken(h.base44,"x".repeat(64),"agent_brief"),null);
+    await assert.rejects(admit(h),/access denied/);
+    assert.equal(h.requests.length,0);
+  }
 });

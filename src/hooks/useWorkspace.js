@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { APPROVED_PROFILE_ID } from "@/lib/approved-profile";
 import { base44 } from "@/api/base44Client";
 
 const page = async (entity, options) => {
@@ -10,8 +11,7 @@ export const useAgentProfile = () =>
   useQuery({
     queryKey: ["agent-profile"],
     queryFn: async () => {
-      const items = await page(base44.entities.AgentProfile, { sort: "-created_date", limit: 1 });
-      return items[0] ?? null;
+      return base44.entities.AgentProfile.get(APPROVED_PROFILE_ID);
     },
   });
 

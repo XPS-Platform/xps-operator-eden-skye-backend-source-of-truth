@@ -1,3 +1,4 @@
+import { approvedProfile } from "@/lib/approved-profile";
 import { BRIDGE_TOOLS } from "@/lib/bridge-tools";
 import { GOOGLE_SURFACES, KIND_LABEL, groupTools } from "@/lib/access";
 
@@ -19,7 +20,7 @@ async function isConnected(db, surface) {
 // she can reach, the companies she serves, and the workflows she already knows.
 export async function buildBriefing(db) {
   const [profilePage, skillPage, ownerPage, companyPage, playbookPage, standardPage, templateCount, appCount, briefingPage] = await Promise.all([
-    db.entities.AgentProfile.filter({}, { sort: "-created_date", limit: 1 }),
+    approvedProfile(db).then((profile) => ({items:[profile]})),
     db.entities.Skill.filter({ enabled: true }, { sort: "created_date", limit: 50 }),
     db.entities.Memory.filter({}, { sort: "created_date", limit: 20 }),
     db.entities.Tenant.filter({}, { sort: "created_date", limit: 50 }),

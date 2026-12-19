@@ -1,11 +1,11 @@
 // EDEN_ADMISSION_MODULE — point the worker at this file (absolute path).
 // It satisfies the worker's adapter contract by calling the XPS Operator host over HTTPS.
 // The caller's read token is fetched per call, so revoking a grant stops the next tool call.
-const BASE = process.env.XPS_BASE_URL;
+const BASE = process.env.XPS_BASE_URL || 'https://xps-operator.base44.app';
 const HOST_TOKEN = process.env.EDEN_HOST_TOKEN;
 
 function endpoint(path) {
-  if (!BASE) throw new Error('XPS_BASE_URL is not set');
+  if (new URL(BASE).origin !== 'https://xps-operator.base44.app') throw new Error('Unexpected XPS Operator origin');
   if (!HOST_TOKEN) throw new Error('EDEN_HOST_TOKEN is not set');
   return new URL(path, BASE).href;
 }

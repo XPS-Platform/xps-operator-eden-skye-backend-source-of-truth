@@ -61,6 +61,22 @@
     },
     "integrity_verified": {
       "type": "boolean"
+    },
+    "knowledge_indexed": {
+      "type": "number",
+      "default": 0
+    },
+    "knowledge_ready": {
+      "type": "number",
+      "default": 0
+    },
+    "knowledge_unsupported": {
+      "type": "number",
+      "default": 0
+    },
+    "knowledge_pending": {
+      "type": "number",
+      "default": 0
     }
   },
   "required": [

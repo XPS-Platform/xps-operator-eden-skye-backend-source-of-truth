@@ -60,6 +60,15 @@
     },
     "last_error": {
       "type": "string"
+    },
+    "knowledge_status": {
+      "type": "string"
+    },
+    "knowledge_index_id": {
+      "type": "string"
+    },
+    "knowledge_error": {
+      "type": "string"
     }
   },
   "required": [

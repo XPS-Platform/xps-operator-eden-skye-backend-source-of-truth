@@ -1,6 +1,8 @@
 // Her live voice line: the platform runs the call, the agent and its tools. The browser
 // sends only its SDP offer — the voice, the model and both instruction sets are read here
 // on the server, so nothing typed into a page can ever reach them.
+import { approvedProfile } from "@/lib/approved-profile";
+
 const VOICE_PROFILE_ID = "a3f9c1d47b2e4f60a8c5d93b";
 
 // The platform documents cedar, marin and sage. Gleam comes from the GPT-Live voice set,
@@ -41,10 +43,7 @@ const clean = (value, fallback) => {
 // The profile is the control plane's one source of truth. Reading it here — never from the
 // browser — is what keeps a page from choosing her voice or rewriting her instructions.
 async function settingsFor(base44) {
-  const page = await base44.asServiceRole.entities.AgentProfile
-    .filter({}, { sort: "-created_date", limit: 1 })
-    .catch(() => ({ items: [] }));
-  const profile = page.items?.[0] ?? null;
+  const profile = await approvedProfile(base44.asServiceRole);
   const voice = String(profile?.voice ?? "").toLowerCase();
 
   return {

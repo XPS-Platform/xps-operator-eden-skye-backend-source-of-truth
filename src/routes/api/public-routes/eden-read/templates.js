@@ -25,6 +25,7 @@ export const Route = createFileRoute("/api/public-routes/eden-read/templates")({
         if (category) items = items.filter((entry) => (entry.category || "").toLowerCase() === category);
         if (query) items = items.filter((entry) => matches(entry, query));
 
+        if (!(await grantForToken(base44, token, "list_templates"))) return Response.json({error:"unauthorized"},{status:401});
         return Response.json({
           count: items.length,
           templates: items.slice(0, limit).map((entry) => ({
@@ -35,7 +36,7 @@ export const Route = createFileRoute("/api/public-routes/eden-read/templates")({
             tags: entry.tags ?? [],
             status: entry.status,
           })),
-        });
+        }, {headers:{"Cache-Control":"no-store"}});
       },
     },
   },

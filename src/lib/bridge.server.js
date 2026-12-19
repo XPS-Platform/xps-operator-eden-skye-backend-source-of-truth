@@ -1,3 +1,4 @@
+import { approvedProfile } from "@/lib/approved-profile";
 import { BRIDGE_TOOLS } from "@/lib/bridge-tools";
 import { buildBriefing, recallBriefings, saveBriefingRecord } from "@/lib/briefing.server";
 import {
@@ -35,8 +36,7 @@ const stringList = (values, max, length) =>
   Array.isArray(values) ? values.map((value) => str(value, length)).filter(Boolean).slice(0, max) : [];
 
 async function loadProfile(db) {
-  const page = await db.entities.AgentProfile.filter({}, { sort: "-created_date", limit: 1 });
-  return page.items?.[0] ?? null;
+  return approvedProfile(db);
 }
 
 // The bridge acts as the app's owner, so every record it writes is stamped with

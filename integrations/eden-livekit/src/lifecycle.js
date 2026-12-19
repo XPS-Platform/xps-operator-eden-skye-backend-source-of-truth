@@ -10,11 +10,18 @@ export function manageSession({ avatar, session, startSession, room, maxDuration
     const timeout = setTimeout(() => reject(new Error('Provider cleanup timed out')), 5000);
     Promise.resolve().then(callback).then(resolve, reject).finally(() => clearTimeout(timeout));
   });
+  let modelClosed = false;
   const closeResources = async () => Promise.allSettled([
-    boundedClose(() => session.close()), boundedClose(() => avatar.aclose()),
+    ...(modelClosed ? [] : [boundedClose(() => session.close())]),
+    boundedClose(() => avatar.aclose()),
   ]);
+  const onModelClosed = () => {
+    modelClosed = true;
+    void stop('model-session-closed');
+  };
   const stop = (reason = 'session-ended') => {
     if (stopPromise) return stopPromise;
+    session.off?.('close', onModelClosed);
     controller.abort(new Error(reason));
     onStopping(reason);
     clearTimeout(timer);
@@ -25,6 +32,7 @@ export function manageSession({ avatar, session, startSession, room, maxDuration
     return stopPromise;
   };
   const timer = setTimeout(() => { void stop('session-deadline'); }, remainingMs);
+  session.once?.('close', onModelClosed);
   const ready = (async () => {
     try {
       await avatar.start(session, room);

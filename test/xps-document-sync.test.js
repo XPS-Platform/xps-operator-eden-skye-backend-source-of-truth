@@ -25,7 +25,7 @@ function entity(initial=[]){
   };
 }
 function fixture(options={}){
-  const entities={XpsDocument:entity(),XpsDocumentVersion:entity(),XpsDocumentSyncRun:entity(),
+  const entities={XpsDocument:entity(),XpsDocumentVersion:entity(),XpsDocumentSyncRun:entity(),XpsKnowledgeIndex:entity(),
     XpsDocumentSyncControl:entity([{id:"control",scope:SYNC_SCOPE,enabled:true,lease_owner:"",lease_expires_at:0,last_full_at:0,last_integrity_at:0}])};
   let sourceExists=true,uploads=0,metadataReads=0;
   const bytes=new TextEncoder().encode(options.content??"Approved document\n");
@@ -63,7 +63,7 @@ function fixture(options={}){
     for(let i=1;i<=(options.fileCount||1);i+=1){
       const uri="private/seed-"+i;blobs.set(uri,bytes);
       entities.XpsDocumentVersion.rows.push({id:"seed-"+i,file_id:"source-"+i,source_version:"1:"+meta.modifiedTime+":",file_uri:uri,
-        sha256:createHash("sha256").update(bytes).digest("hex"),size_bytes:bytes.length,verified_at:"2020-01-01T00:00:00Z"});
+        sha256:createHash("sha256").update(bytes).digest("hex"),size_bytes:bytes.length,mime_type:"text/markdown",captured_at:"2026-12-18T12:00:00Z",verified_at:"2020-01-01T00:00:00Z"});
     }
   }
   return {base44,entities,fetch,blobs,get uploads(){return uploads;},get metadataReads(){return metadataReads;},removeSource(){sourceExists=false;}};
@@ -128,7 +128,9 @@ test("weekly verification advances beyond its first bounded batch",async()=>{
   await withFetch(f,async()=>{
     const a=await runDocumentRefresh(f.base44);assert.equal(a.status,"attention");assert.equal(a.snapshots_verified,20);assert.equal(a.pending_count,1);
     assert.equal(f.entities.XpsDocumentSyncControl.rows[0].last_integrity_at,0);
-    const b=await runDocumentRefresh(f.base44);assert.equal(b.status,"completed");assert.equal(b.snapshots_verified,1);assert.equal(b.integrity_verified,true);
+    const b=await runDocumentRefresh(f.base44);assert.equal(b.status,"attention");assert.equal(b.snapshots_verified,1);assert.equal(b.integrity_verified,true);
+    assert.equal(b.knowledge_pending,1);
+    const c=await runDocumentRefresh(f.base44);assert.equal(c.status,"completed");assert.equal(c.knowledge_ready,21);
   });
 });
 
@@ -145,4 +147,20 @@ test("sensitive names and content are excluded; response bytes are bounded",asyn
   await assert.rejects(readBounded(new Response("a".repeat(65)),64),/FILE_TOO_LARGE/);
   const f=fixture({content:"-----BEGIN PRIVATE KEY-----"});
   await withFetch(f,async()=>{const r=await runDocumentRefresh(f.base44);assert.equal(r.status,"attention");assert.equal(f.uploads,0);assert.ok(r.attention_codes.includes("SENSITIVE_CONTENT_EXCLUDED"));});
+});
+
+
+test("index creation budget preserves an already-ready index later in the same inventory",async()=>{
+  const f=fixture({fileCount:11,seedOldVersions:true});
+  await withFetch(f,async()=>{
+    await runDocumentRefresh(f.base44);
+    await runDocumentRefresh(f.base44);
+    const existing=f.entities.XpsKnowledgeIndex.rows.find(x=>x.file_id==="source-11");
+    assert.ok(existing);
+    f.entities.XpsKnowledgeIndex.rows.splice(0,f.entities.XpsKnowledgeIndex.rows.length,existing);
+    const result=await runDocumentRefresh(f.base44);
+    assert.equal(result.knowledge_indexed,10);assert.equal(result.knowledge_ready,11);assert.equal(result.knowledge_pending,0);
+    const doc=f.entities.XpsDocument.rows.find(x=>x.file_id==="source-11");
+    assert.equal(doc.knowledge_status,"ready");assert.equal(doc.knowledge_index_id,existing.id);
+  });
 });

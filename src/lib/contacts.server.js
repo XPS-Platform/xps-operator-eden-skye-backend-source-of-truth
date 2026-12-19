@@ -110,3 +110,51 @@ export async function syncDirectoryToContacts(db) {
     errors,
   };
 }
+
+// The other direction: a contact the team saved that the directory has never
+// seen comes back in — but only from a company domain, so a personal address
+// book can never flood the company directory.
+const COMPANY_DOMAINS = [
+  "xtremepolishingsystems.com",
+  "shopxps.com",
+  "nationalconcretepolishing.net",
+  "xpsxpress.com",
+  "coatingsconnection.com",
+  "epoxynetwork.com",
+];
+
+const isCompany = (email) => COMPANY_DOMAINS.some((domain) => key(email).endsWith(`@${domain}`));
+
+export async function pullContactsIntoDirectory(db) {
+  const { accessToken } = await db.connectors.getConnection("google_contacts");
+  const [contacts, directoryPage] = await Promise.all([
+    existingContacts(accessToken),
+    db.entities.DirectoryEntry.filter({}, { sort: "name", limit: 300 }),
+  ]);
+
+  const known = new Set();
+  for (const entry of directoryPage.items ?? []) {
+    for (const email of entry.emails ?? []) known.add(key(email));
+  }
+
+  let created = 0;
+  for (const person of contacts) {
+    const emails = (person.emailAddresses ?? [])
+      .map((email) => String(email.value || "").trim())
+      .filter((email) => email && isCompany(email));
+    if (!emails.length) continue;
+    if (emails.some((email) => known.has(key(email)))) continue;
+
+    await db.entities.DirectoryEntry.create({
+      name: person.names?.[0]?.displayName || emails[0],
+      emails,
+      phone: person.phoneNumbers?.[0]?.value || "",
+      group: "corporate",
+      notes: "Added from Google Contacts",
+    });
+    created += 1;
+    for (const email of emails) known.add(key(email));
+  }
+
+  return { contacts: contacts.length, created };
+}

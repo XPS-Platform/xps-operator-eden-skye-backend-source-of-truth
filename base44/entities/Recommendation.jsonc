@@ -1,0 +1,102 @@
+{
+  "name": "Recommendation",
+  "type": "object",
+  "description": "One improvement she recommends for the company: a gap, a risk, an inefficiency or a saving, with the evidence behind it.",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "The recommendation in one line"
+    },
+    "area": {
+      "type": "string",
+      "enum": [
+        "website",
+        "security",
+        "benchmark",
+        "efficiency",
+        "cost",
+        "operations"
+      ],
+      "enumColors": [
+        "blue",
+        "red",
+        "purple",
+        "yellow",
+        "green",
+        "gray"
+      ],
+      "default": "operations"
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ],
+      "enumColors": [
+        "red",
+        "yellow",
+        "green"
+      ],
+      "default": "medium"
+    },
+    "evidence": {
+      "type": "string",
+      "description": "What she actually observed, so the claim can be checked"
+    },
+    "proposal": {
+      "type": "string",
+      "description": "What to do about it, concretely"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "accepted",
+        "dismissed",
+        "done"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "gray",
+        "green"
+      ],
+      "default": "open"
+    },
+    "source": {
+      "type": "string",
+      "description": "Which audit or surface produced it"
+    },
+    "generated_at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "title",
+    "proposal"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

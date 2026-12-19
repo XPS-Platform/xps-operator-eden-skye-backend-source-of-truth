@@ -1,0 +1,71 @@
+{
+  "name": "Meeting",
+  "type": "object",
+  "description": "One calendar meeting she must know about before she speaks: who is in it and what it is for.",
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "description": "Google Calendar event id, so a re-sync updates rather than duplicates"
+    },
+    "title": {
+      "type": "string"
+    },
+    "start": {
+      "type": "string",
+      "description": "ISO timestamp, or a date for an all-day event"
+    },
+    "end": {
+      "type": "string"
+    },
+    "all_day": {
+      "type": "boolean",
+      "default": false
+    },
+    "location": {
+      "type": "string"
+    },
+    "attendees": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Email addresses on the invite"
+    },
+    "agenda": {
+      "type": "string",
+      "description": "The event description, as written on the invite"
+    },
+    "link": {
+      "type": "string"
+    },
+    "synced_at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "title",
+    "start"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

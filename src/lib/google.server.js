@@ -20,6 +20,7 @@ const shape = (event) => ({
   end: event.end?.dateTime ?? event.end?.date ?? "",
   all_day: Boolean(event.start?.date),
   location: event.location ?? "",
+  description: event.description ?? "",
   attendees: (event.attendees ?? []).map((person) => person.email).filter(Boolean),
   link: event.htmlLink ?? "",
 });

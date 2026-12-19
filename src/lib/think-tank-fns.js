@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireUser } from "@/lib/auth-middleware";
 import { CITIES } from "@/lib/think-tank-seeds";
-import { teamRecords } from "@/lib/think-tank-team";
+import { teamRecords, TEAM } from "@/lib/think-tank-team";
 import { runThinkTank } from "@/lib/think-tank.server";
 
 const requireAdmin = (context) => {
@@ -28,13 +28,14 @@ export const getThinkTank = createServerFn({ method: "GET" })
       await entities.ThinkTankMember.bulkCreate(teamRecords());
     }
 
-    const [members, runs, cityRows, queryRows, totalScans, latest] = await Promise.all([
+    const [members, runs, cityRows, queryRows, totalScans, latest, briefPage] = await Promise.all([
       entities.ThinkTankMember.filter({}, { sort: "order", limit: 20 }),
       entities.ThinkTankRun.filter({}, { sort: "-created_date", limit: 30 }),
       entities.ThinkTankScan.aggregate({ query: {}, groupBy: "city", sum: ["business_count", "review_total"], avg: ["avg_rating"] }),
       entities.ThinkTankScan.aggregate({ query: {}, groupBy: "query_term", sum: ["business_count", "review_total"], avg: ["avg_rating"] }),
       entities.ThinkTankScan.count({}),
       entities.ThinkTankScan.filter({}, { sort: "-scanned_at", limit: 12 }),
+      entities.PromptPack.filter({ assigned_to: { $in: TEAM.map((member) => member.slug) } }, { limit: 100 }),
     ]);
 
     const byCity = (cityRows.rows ?? [])
@@ -66,6 +67,12 @@ export const getThinkTank = createServerFn({ method: "GET" })
       byQuery,
       totalScans,
       latest: latest.items ?? [],
+      briefs: (briefPage.items ?? []).map((brief) => ({
+        id: brief.id,
+        prompt_id: brief.prompt_id,
+        title: brief.title,
+        assigned_to: brief.assigned_to,
+      })),
     };
   });
 

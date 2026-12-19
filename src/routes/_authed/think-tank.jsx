@@ -84,7 +84,7 @@ function ThinkTankPage() {
         <TabsContent value="team" className="mt-4">
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {data.members.map((member) => (
-              <MemberCard key={member.id} member={member} />
+              <MemberCard key={member.id} member={member} briefs={data.briefs} />
             ))}
           </div>
         </TabsContent>

@@ -3,8 +3,9 @@ import { cn } from "@/lib/utils";
 
 const notes = Object.fromEntries(TEN_SKILLS.map((skill) => [skill.name, skill.note]));
 
-export default function MemberCard({ member }) {
+export default function MemberCard({ member, briefs = [] }) {
   const lead = new Set(member.lead_skills ?? []);
+  const instructed = briefs.filter((brief) => brief.assigned_to === member.slug);
   return (
     <article className="panel flex flex-col gap-4 p-5">
       <div>
@@ -28,6 +29,14 @@ export default function MemberCard({ member }) {
           </span>
         ))}
       </div>
+      {instructed.length ? (
+        <div className="rounded-xl border border-primary/25 bg-primary/[0.05] px-3 py-2">
+          <p className="eyebrow text-primary/80">Briefed with</p>
+          {instructed.slice(0, 4).map((brief) => (
+            <p key={brief.id} className="mt-1 text-[11.5px] text-foreground/85">{brief.prompt_id} · {brief.title}</p>
+          ))}
+        </div>
+      ) : null}
       <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground/80">
         {member.reports_to ? `Reports to ${member.reports_to}` : "Chairs the table"} · {member.status}
       </p>

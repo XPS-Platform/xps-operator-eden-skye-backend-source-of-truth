@@ -1,0 +1,84 @@
+{
+  "name": "PromptPack",
+  "type": "object",
+  "description": "One prompt from the Strategic Minds library: the narrowest expert brief for a job, with its variables, expected output and validation.",
+  "properties": {
+    "prompt_id": {
+      "type": "string",
+      "description": "Library id, e.g. C001-P001"
+    },
+    "category": {
+      "type": "string",
+      "description": "Category key, e.g. executive_strategy"
+    },
+    "category_name": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "role": {
+      "type": "string",
+      "description": "The expert role the prompt assigns"
+    },
+    "modes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "variables": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "prompt": {
+      "type": "string",
+      "description": "The full prompt text with {{VARIABLE}} placeholders"
+    },
+    "expected_output": {
+      "type": "string"
+    },
+    "validation": {
+      "type": "string"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "assigned_to": {
+      "type": "string",
+      "description": "Team member slug this brief instructs, if any"
+    }
+  },
+  "required": [
+    "prompt_id",
+    "title",
+    "prompt"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

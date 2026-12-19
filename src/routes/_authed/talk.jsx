@@ -1,23 +1,82 @@
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import TavusCall from "@/components/tavus/TavusCall";
+import { useServerFn } from "@tanstack/react-start";
+import { Room, RoomEvent } from "livekit-client";
+import { edenStatus, startEdenPilot } from "@/lib/eden-fns";
 
-export const Route = createFileRoute("/_authed/talk")({
-  ssr: false,
-  head: () => ({ meta: [{ title: "Talk to her — Operator" }] }),
-  component: TalkPage,
-});
+export const Route = createFileRoute("/_authed/talk")({ ssr: false, component: TalkPage });
 
-// The call owns the screen: the embed is given the whole content area and
-// arranges its own preview, device check, call and after-call screens.
 function TalkPage() {
+  const status = useServerFn(edenStatus);
+  const admit = useServerFn(startEdenPilot);
+  const room = useRef(null);
+  const media = useRef(null);
+  const busy = useRef(false);
+  const mounted = useRef(false);
+  const [gate, setGate] = useState("checking");
+  const [call, setCall] = useState("idle");
+  useEffect(() => {
+    mounted.current = true;
+    let cancelled = false;
+    status().then((s) => {
+      if (!cancelled) setGate(s.oneTapPilot && s.livekit && s.admissionKey && s.hostToken ? "ready" : "locked");
+    }, () => { if (!cancelled) setGate("unavailable"); });
+    return () => { cancelled = true; mounted.current = false; void room.current?.disconnect(); };
+  }, [status]);
+  async function start() {
+    if (busy.current || room.current || gate !== "ready") return;
+    busy.current = true;
+    setCall("connecting");
+    const nextRoom = new Room();
+    room.current = nextRoom;
+    const clear = () => {
+      if (room.current === nextRoom) {
+        room.current = null;
+        media.current?.replaceChildren();
+        if (mounted.current) setCall("idle");
+      }
+    };
+    nextRoom.on(RoomEvent.TrackSubscribed, (track) => {
+      if (room.current !== nextRoom || !media.current) return;
+      const element = track.attach();
+      if (track.kind === "video") { element.playsInline = true; element.className = "h-full w-full object-cover"; }
+      media.current.appendChild(element);
+    });
+    nextRoom.on(RoomEvent.TrackUnsubscribed, (track) => track.detach().forEach((element) => element.remove()));
+    nextRoom.on(RoomEvent.Disconnected, clear);
+    try {
+      const ticket = await admit();
+      if (!mounted.current || room.current !== nextRoom) { await nextRoom.disconnect(); return; }
+      await nextRoom.connect(ticket.serverUrl, ticket.participantToken);
+      if (!mounted.current || room.current !== nextRoom) { await nextRoom.disconnect(); return; }
+      await nextRoom.startAudio();
+      await nextRoom.localParticipant.setMicrophoneEnabled(true);
+      if (mounted.current) setCall("connected");
+    } catch {
+      await nextRoom.disconnect().catch(() => {});
+      clear();
+      if (mounted.current) setCall("error");
+    } finally { busy.current = false; }
+  }
   return (
-    <div className="flex h-[calc(100dvh-7rem)] min-h-[560px] flex-col">
-      <TavusCall
-        layout="full-screen"
-        ratio={null}
-        className="h-full rounded-2xl"
-        greeting="Hey — I'm here. What do you need?"
-      />
-    </div>
+    <section className="mx-auto flex max-w-4xl flex-col gap-5">
+      <div><p className="text-sm uppercase tracking-widest text-muted-foreground">Private preview</p>
+        <h1 className="text-3xl font-semibold">Talk to Eden</h1></div>
+      <div ref={media} className="aspect-video overflow-hidden rounded-2xl border bg-muted" aria-label="Eden video and audio" />
+      <p role="status" className="text-sm text-muted-foreground">
+        {gate === "checking" ? "Checking the private voice setup…" :
+          gate === "unavailable" ? "Voice setup could not be verified." :
+          gate === "locked" ? "Live calls are off in this preview." :
+          call === "connecting" ? "Connecting Eden…" :
+          call === "connected" ? "Room connected." :
+          call === "error" ? "The call could not start. Check microphone access and the private voice setup." :
+          "Ready to start a private call."}
+      </p>
+      <div className="flex gap-3">
+        <button type="button" className="rounded-xl bg-primary px-5 py-3 text-primary-foreground disabled:opacity-50" onClick={start}
+          disabled={gate !== "ready" || call === "connecting" || call === "connected"}>Talk to Eden</button>
+        {call === "connected" && <button type="button" className="rounded-xl border px-5 py-3" onClick={() => void room.current?.disconnect()}>End call</button>}
+      </div>
+    </section>
   );
 }

@@ -1,0 +1,87 @@
+{
+  "name": "XpsDocumentSyncRun",
+  "type": "object",
+  "properties": {
+    "run_id": {
+      "type": "string"
+    },
+    "mode": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "running",
+        "completed",
+        "partial",
+        "failed"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "yellow",
+        "red"
+      ]
+    },
+    "started_at": {
+      "type": "string"
+    },
+    "finished_at": {
+      "type": "string"
+    },
+    "source_count": {
+      "type": "number"
+    },
+    "snapshots_created": {
+      "type": "number"
+    },
+    "snapshots_verified": {
+      "type": "number"
+    },
+    "pending_count": {
+      "type": "number"
+    },
+    "blocked_count": {
+      "type": "number"
+    },
+    "error_codes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "full_reconciled": {
+      "type": "boolean"
+    },
+    "integrity_verified": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "run_id",
+    "status",
+    "started_at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

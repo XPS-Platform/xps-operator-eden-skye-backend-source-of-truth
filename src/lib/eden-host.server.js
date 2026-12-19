@@ -57,21 +57,26 @@ export function issueTicket({ privateKey, subject, room, identity, tools, ttlSec
 }
 
 async function twirp({ url, apiKey, apiSecret, method, body, room }) {
-  const token = await livekitJwt({
+  let token;
+  try { token = await livekitJwt({
     apiKey,
     apiSecret,
     identity: "xps-operator-host",
     name: "XPS Operator",
     ttl: 60,
     video: { roomCreate: true, roomAdmin: true, room },
-  });
-  const res = await fetch(`${url.replace(/^wss:/, "https:")}/twirp/livekit.${method}`, {
+  }); } catch { throw new Error(`LiveKit ${method} signing failed`); }
+  let res;
+  try { res = await fetch(`${url.replace(/^wss:/, "https:")}/twirp/livekit.${method}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(10_000),
     redirect: "manual",
-  });
+  }); } catch (error) {
+    const code = error?.name === "TypeError" ? "transport-type-error" : error?.name === "TimeoutError" ? "transport-timeout" : "transport-error";
+    throw new Error(`LiveKit ${method} ${code}`);
+  }
   if (!res.ok) throw new Error(`LiveKit ${method} failed (${res.status})`);
   return res.json().catch(() => ({}));
 }
@@ -158,7 +163,8 @@ export async function admitEden({ base44, subject, displayName, tools }) {
       }),
     ]);
     if (cleanup.some((result) => result.status === "rejected")) {
-      throw new Error("Live session could not start; cleanup needs administrator review");
+      const primary = /^LiveKit [A-Za-z/]+ (?:failed \([0-9]{3}\)|signing failed|transport-[a-z-]+)$/.test(error?.message || "") ? error.message : "Admission operation failed";
+      throw new Error(`Live session could not start; cleanup needs administrator review. ${primary}`);
     }
     throw error;
   }

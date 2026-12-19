@@ -14,7 +14,7 @@ export default function ChatThread({ messages, sending, onSuggest }) {
         <p className="eyebrow">She's listening</p>
         <h2 className="display mt-3 text-[26px] leading-tight text-foreground">Ask me anything about the company.</h2>
         <p className="mt-2 max-w-sm text-[13.5px] leading-relaxed text-muted-foreground">
-          People, stores, desks, standards, what's on the calendar. I read it from your records. I can't change them.
+          People, stores, desks, standards, what's on the calendar. I read it from your records, and for the owners I can change what needs changing.
         </p>
         <div className="mt-6 flex max-w-md flex-wrap justify-center gap-2">
           {OPENERS.map((opener) => (

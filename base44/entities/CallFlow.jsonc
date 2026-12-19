@@ -1,0 +1,123 @@
+{
+  "name": "CallFlow",
+  "type": "object",
+  "description": "One conversation she runs on a live call: who is ringing, what they are asking, and the steps she follows before handing to a human.",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string",
+      "description": "Stable handle, e.g. contractor-pricing"
+    },
+    "caller_type": {
+      "type": "string",
+      "enum": [
+        "contractor",
+        "customer",
+        "vendor",
+        "applicant",
+        "other"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "gray",
+        "purple",
+        "yellow"
+      ],
+      "default": "customer"
+    },
+    "intent": {
+      "type": "string",
+      "enum": [
+        "pricing",
+        "specifications",
+        "colors",
+        "stock",
+        "status",
+        "schedule",
+        "complaint",
+        "other"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "pink",
+        "green",
+        "gray",
+        "purple",
+        "red",
+        "gray"
+      ],
+      "default": "other"
+    },
+    "summary": {
+      "type": "string",
+      "description": "What this flow is for, in one line"
+    },
+    "steps": {
+      "type": "array",
+      "description": "The steps in order. Say is what she says; do is what she actually does.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "say": {
+            "type": "string"
+          },
+          "do": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "escalation": {
+      "type": "string",
+      "description": "When she stops and hands the call to a person"
+    },
+    "order": {
+      "type": "number",
+      "default": 0
+    },
+    "active": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "name",
+    "caller_type"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

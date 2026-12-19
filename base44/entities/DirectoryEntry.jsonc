@@ -1,7 +1,7 @@
 {
   "name": "DirectoryEntry",
   "type": "object",
-  "description": "One row of the company phone directory: a person or a store location, with every address and number on file.",
+  "description": "One row of the company phone directory: a person or a store location, with every address, number and the department they ring in.",
   "properties": {
     "name": {
       "type": "string",
@@ -10,6 +10,44 @@
     "role": {
       "type": "string",
       "description": "Their job or trade, e.g. Outside sales, Installer, Contractor \u2014 flooring"
+    },
+    "title": {
+      "type": "string",
+      "description": "Their position, e.g. Store manager, Estimator"
+    },
+    "department": {
+      "type": "string",
+      "enum": [
+        "sales",
+        "estimating",
+        "projects",
+        "warehouse",
+        "stores",
+        "service",
+        "finance",
+        "marketing",
+        "people",
+        "systems",
+        "executive"
+      ],
+      "enumColors": [
+        "blue",
+        "yellow",
+        "green",
+        "yellow",
+        "green",
+        "pink",
+        "red",
+        "purple",
+        "blue",
+        "gray",
+        "purple"
+      ],
+      "description": "Which department they ring in, and which queue their calls land in"
+    },
+    "location": {
+      "type": "string",
+      "description": "The store or office they work out of"
     },
     "emails": {
       "type": "array",

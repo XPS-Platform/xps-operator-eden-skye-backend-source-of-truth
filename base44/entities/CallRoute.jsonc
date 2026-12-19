@@ -1,0 +1,147 @@
+{
+  "name": "CallRoute",
+  "type": "object",
+  "description": "One ringing group. A department rings its own people in rotation; a store line forwards to a department. Round robin lives here.",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "department",
+        "location"
+      ],
+      "enumColors": [
+        "blue",
+        "green"
+      ],
+      "default": "department"
+    },
+    "department": {
+      "type": "string",
+      "enum": [
+        "sales",
+        "estimating",
+        "projects",
+        "warehouse",
+        "stores",
+        "service",
+        "finance",
+        "marketing",
+        "people",
+        "systems",
+        "executive"
+      ],
+      "enumColors": [
+        "blue",
+        "yellow",
+        "green",
+        "yellow",
+        "green",
+        "pink",
+        "red",
+        "purple",
+        "blue",
+        "gray",
+        "purple"
+      ],
+      "default": "service",
+      "description": "Which department's people ring, or which department a store line lands in"
+    },
+    "match_names": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Extra words a caller might use that mean this department"
+    },
+    "numbers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "For a store line: the numbers that forward here, any format"
+    },
+    "targets": {
+      "type": "array",
+      "description": "The ring, in order. Empty means every person in the department with a number rings.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "entry_id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "strategy": {
+      "type": "string",
+      "enum": [
+        "round_robin",
+        "simultaneous",
+        "fixed"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "yellow"
+      ],
+      "default": "round_robin"
+    },
+    "cursor": {
+      "type": "number",
+      "default": 0,
+      "description": "Where the rotation stands, so the next caller gets the next person"
+    },
+    "priority": {
+      "type": "number",
+      "default": 0
+    },
+    "is_default": {
+      "type": "boolean",
+      "default": false,
+      "description": "Where a call goes when nobody asked for anyone in particular"
+    },
+    "active": {
+      "type": "boolean",
+      "default": true
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "kind",
+    "department"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

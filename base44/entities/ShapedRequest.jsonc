@@ -1,0 +1,146 @@
+{
+  "name": "ShapedRequest",
+  "type": "object",
+  "description": "One request shaped by the transformer: the operator's raw words, the restatement, the bound requirements and the sealed work order behind them.",
+  "properties": {
+    "raw": {
+      "type": "string",
+      "description": "Exactly what the operator typed, misspellings and all"
+    },
+    "restated": {
+      "type": "string",
+      "description": "The request rewritten as a clear, complete instruction"
+    },
+    "intake_kind": {
+      "type": "string",
+      "enum": [
+        "goal",
+        "vision",
+        "dream",
+        "idea_request",
+        "strategy_request",
+        "improve_existing",
+        "resume"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "pink",
+        "yellow",
+        "gray",
+        "green",
+        "red"
+      ],
+      "default": "goal"
+    },
+    "environment": {
+      "type": "string",
+      "enum": [
+        "design",
+        "development",
+        "sandbox",
+        "staging",
+        "preview",
+        "production"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "purple",
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "design"
+    },
+    "preferred_mode": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "hybrid",
+        "bounded_autopilot",
+        "autonomous"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "yellow",
+        "green"
+      ],
+      "default": "hybrid"
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "exclusions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "outcomes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "open_questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "confidence": {
+      "type": "number"
+    },
+    "work_order_id": {
+      "type": "string"
+    },
+    "sha256": {
+      "type": "string",
+      "description": "Seal of the compiled work order, so the same request can be re-verified later"
+    },
+    "valid": {
+      "type": "boolean",
+      "default": true
+    },
+    "actor_email": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "raw",
+    "restated"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -7,6 +7,7 @@ import PageHeader from "@/components/console/PageHeader";
 import PromptCard from "@/components/prompts/PromptCard";
 import PromptDetail from "@/components/prompts/PromptDetail";
 import RouteBox from "@/components/prompts/RouteBox";
+import ShapeRequest from "@/components/prompts/ShapeRequest";
 import { assignPrompt, getPromptMeta, listPromptPacks } from "@/lib/prompt-fns";
 
 export const Route = createFileRoute("/_authed/prompt-os")({
@@ -72,6 +73,8 @@ function PromptOsPage() {
         title={`${meta.total.toLocaleString("en-US")} briefs, routed to the right desk.`}
         description="The Strategic Minds library, loaded whole. Describe the job, get the narrowest brief, fill its variables, and hand it to a member of the think tank."
       />
+
+      <ShapeRequest />
 
       <RouteBox onOpen={setSelected} />
 

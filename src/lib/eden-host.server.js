@@ -146,7 +146,7 @@ export async function admitEden({ base44, subject, displayName, tools }) {
   } catch (error) {
     // Both cleanups are attempted, including after an uncertain CreateRoom response.
     const cleanup = await Promise.allSettled([
-      grants.update(record.id, { revoked: true }),
+      Promise.resolve().then(() => grants.update(record.id, { revoked: true })),
       twirp({
         url: cfg.url,
         apiKey: cfg.apiKey,
@@ -182,7 +182,7 @@ async function grantByTicket(base44, jti) {
 }
 
 function usableGrant(record) {
-  return Boolean(record?.id && !record.revoked &&
+  return Boolean(typeof record?.id === "string" && record.id && record.revoked === false &&
     Number.isFinite(record.expires_at) && record.expires_at > epoch());
 }
 
@@ -199,7 +199,7 @@ export async function claimGrantRecord(base44, { jti, jobId }) {
     { id: record.id, jti, claimed_by: UNCLAIMED, revoked: false, expires_at: { $gt: epoch() } },
     { $set: { claimed_by: jobId } },
   );
-  if (!result?.success || ![0, 1].includes(result.updated) || result.has_more) {
+  if (result?.success !== true || ![0, 1].includes(result.updated) || result.has_more !== false) {
     throw new Error("Admission claim could not be verified");
   }
   const claimed = await grantByTicket(base44, jti);

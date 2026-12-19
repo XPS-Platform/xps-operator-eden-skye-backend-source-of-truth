@@ -5,7 +5,11 @@
   "properties": {
     "event": {
       "type": "string",
-      "description": "The build event that fired, e.g. build.job.finished"
+      "description": "The build event that fired, e.g. agent.build.reply"
+    },
+    "event_id": {
+      "type": "string",
+      "description": "Deterministic id for the event itself. A replay of the same reply carries the same value, so it can never be handled twice."
     },
     "reference": {
       "type": "string",

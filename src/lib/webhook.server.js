@@ -36,11 +36,18 @@ async function post(url, body) {
 
 // One delivery, one record. A 4xx is not retried (the receiver refused the payload);
 // a network failure or 5xx gets exactly one retry.
-export async function deliverWebhook(db, { event, reference = "", payload, url }) {
+export async function deliverWebhook(db, { event, eventId = "", reference = "", payload, url }) {
   const target_host = hostOf(url);
+
+  // A replay of an event already accepted is not sent again.
+  if (eventId) {
+    const prior = await db.entities.WebhookDelivery.filter({ event_id: eventId, status: "sent" }, { limit: 1 });
+    if (prior.items?.length) return { sent: true, duplicate: true, status: prior.items[0].http_status };
+  }
+
   if (!url) {
     await db.entities.WebhookDelivery.create({
-      event, reference, target_host: "", status: "skipped", http_status: 0, attempts: 0,
+      event, event_id: eventId, reference, target_host: "", status: "skipped", http_status: 0, attempts: 0,
       error: "No endpoint configured", delivered_at: new Date().toISOString(),
     });
     return { sent: false, reason: "NO_ENDPOINT" };
@@ -57,6 +64,7 @@ export async function deliverWebhook(db, { event, reference = "", payload, url }
 
   await db.entities.WebhookDelivery.create({
     event,
+    event_id: eventId,
     reference,
     target_host,
     status: result.ok ? "sent" : "failed",

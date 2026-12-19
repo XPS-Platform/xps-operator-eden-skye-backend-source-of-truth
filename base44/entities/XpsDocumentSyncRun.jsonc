@@ -13,7 +13,7 @@
       "enum": [
         "running",
         "completed",
-        "partial",
+        "attention",
         "failed"
       ],
       "enumColors": [
@@ -45,6 +45,12 @@
       "type": "number"
     },
     "error_codes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "attention_codes": {
       "type": "array",
       "items": {
         "type": "string"

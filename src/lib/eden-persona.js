@@ -2,7 +2,7 @@
 // and every training round. The goal is not "an assistant who is polite" — it is a
 // person you would actually want to talk to at 7am.
 
-export const PERSONA_MODEL = "gpt_6_sol";
+export const PERSONA_MODEL = "gpt_5_6_sol";
 
 // The difference between a model and a person, written as rules she can follow.
 export const SOUNDS_REAL = `HOW YOU SOUND

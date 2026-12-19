@@ -6,6 +6,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { verifyTwilioSignature } from "@/lib/twilio.server";
 import { answerCaller, callHistory, identifyCaller, logTurn } from "@/lib/eden-voice-brain.server";
+import { phoneVoice } from "@/lib/phone-voice.server";
 
 // Polly's generative voice: the most human-sounding one Twilio speaks on a call.
 const VOICE = "Polly.Joanna-Generative";
@@ -23,17 +24,24 @@ const xml = (inner) =>
 
 const twiml = (inner) => xml(inner);
 
+// Her own voice, spoken by OpenAI and played as audio. The Polly voice is only
+// the fallback for when that audio cannot be made.
+const audioMarkup = async (service, text) => {
+  const url = await phoneVoice(service, text);
+  return url ? `<Play>${escapeXml(url)}</Play>` : `<Say voice="${VOICE}">${escapeXml(text)}</Say>`;
+};
+
 // Say it, then listen. If they say nothing, the Redirect lands back here as a
 // silent turn instead of dead air.
-const listen = (say, action) =>
+const listen = (markup, action) =>
   xml(
     `<Gather input="speech" speechTimeout="auto" speechModel="phone_call" enhanced="true" language="en-US" action="${escapeXml(action)}" method="POST">` +
-      `<Say voice="${VOICE}">${escapeXml(say)}</Say>` +
+      markup +
       `</Gather>` +
       `<Redirect method="POST">${escapeXml(action)}</Redirect>`,
   );
 
-const speak = (text) => xml(`<Say voice="${VOICE}">${escapeXml(text)}</Say>`);
+const speak = (markup) => xml(markup);
 
 export const Route = createFileRoute("/api/public-routes/twilio-inbound")({
   server: {
@@ -89,16 +97,16 @@ export const Route = createFileRoute("/api/public-routes/twilio-inbound")({
             : "Xtreme Polishing Systems. This is Eden. What can I do for you?";
 
           await logTurn(db, { callSid, from, to, body: greeting, direction: "outbound" });
-          return listen(greeting, next(0));
+          return listen(await audioMarkup(db, greeting), next(0));
         }
 
         // They went quiet. Two nudges, then she lets them go politely.
         if (!speech) {
-          if (silent >= 2) return speak("No worries. Call me back when you've got a minute.");
-          return listen(
-            silent === 0 ? "Sorry, I didn't catch that." : "Still here when you're ready.",
-            next(silent + 1),
-          );
+          if (silent >= 2) {
+            return speak(await audioMarkup(db, "No worries. Call me back when you've got a minute."));
+          }
+          const nudge = silent === 0 ? "Sorry, I didn't catch that." : "Still here when you're ready.";
+          return listen(await audioMarkup(db, nudge), next(silent + 1));
         }
 
         const [history, profilePage, caller] = await Promise.all([
@@ -124,7 +132,7 @@ export const Route = createFileRoute("/api/public-routes/twilio-inbound")({
 
         const spoken = reply || "Sorry — say that once more?";
         await logTurn(db, { callSid, from, to, body: spoken, direction: "outbound" });
-        return listen(spoken, next(0));
+        return listen(await audioMarkup(db, spoken), next(0));
       },
     },
   },

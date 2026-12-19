@@ -181,6 +181,7 @@ export async function runDocumentRefresh(base44, mode = "auto") {
     blocked_count: 0, error_codes: [], attention_codes: [], full_reconciled: false, integrity_verified: false };
   let runRecord;
   let releaseError;
+  let stage = "RECEIPT";
   const guard = async () => {
     if (Date.now() - started > 90_000) throw failure("RUN_TIME_BUDGET");
     const lease = await entities.XpsDocumentSyncControl.get(control.id);
@@ -188,9 +189,11 @@ export async function runDocumentRefresh(base44, mode = "auto") {
   };
   try {
     runRecord = await entities.XpsDocumentSyncRun.create(report);
+    stage = "CONNECTOR";
     const { accessToken } = await service.connectors.getConnection("googledrive");
     if (!accessToken) throw failure("DRIVE_CONNECTION_MISSING");
     const drive = driveClient(accessToken);
+    stage = "INVENTORY";
     const { files, exclusions } = await inventory(drive, guard);
     report.source_count = files.length + exclusions.length;
     report.blocked_count = exclusions.length;
@@ -206,6 +209,7 @@ export async function runDocumentRefresh(base44, mode = "auto") {
       else await entities.XpsDocument.create(state);
     }
     let copiedBytes = 0;
+    stage = "DOCUMENTS";
     for (const file of files) {
       await guard();
       seen.add(file.id);
@@ -308,7 +312,8 @@ export async function runDocumentRefresh(base44, mode = "auto") {
         ...(report.integrity_verified ? { last_integrity_at: Date.now() } : {}) } });
     if (result.success !== true || result.updated !== 1 || result.has_more !== false) throw failure("LEASE_LOST");
   } catch (error) {
-    const code = error.syncCode || "SYNC_OPERATION_FAILED";
+    const safeStatus = Number.isInteger(error?.status) && error.status >= 400 && error.status <= 599 ? "HTTP_" + error.status : error?.name === "TypeError" ? "TYPE_ERROR" : "FAILED";
+    const code = error.syncCode || "SYNC_" + stage + "_" + safeStatus;
     report.status = "failed"; report.finished_at = stamp(); report.error_codes.push(code);
     if (runRecord) await entities.XpsDocumentSyncRun.update(runRecord.id, report).catch(() => {});
   } finally {

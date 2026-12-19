@@ -57,6 +57,18 @@ export const useDoctrine = () =>
     queryFn: () => page(base44.entities.Doctrine, { sort: "order", limit: 60 }),
   });
 
+export const useWorkflowSteps = () =>
+  useQuery({
+    queryKey: ["workflow-steps"],
+    queryFn: () => page(base44.entities.WorkflowStep, { sort: "order", limit: 300 }),
+  });
+
+export const useTrainingModules = () =>
+  useQuery({
+    queryKey: ["training-modules"],
+    queryFn: () => page(base44.entities.TrainingModule, { sort: "order", limit: 200 }),
+  });
+
 export const useWorkspaceStats = () =>
   useQuery({
     queryKey: ["workspace-stats"],
@@ -66,10 +78,12 @@ export const useWorkspaceStats = () =>
         base44.entities.AppCatalog.count({}),
         page(base44.entities.AgentAction, { sort: "-created_date", limit: 200 }),
       ]);
-      const blocked = actions.filter((action) => action.status === "blocked").length;
-      const failed = actions.filter((action) => action.status === "failed").length;
-      const succeeded = actions.filter((action) => action.status === "success").length;
-      const total = actions.length;
+      // Calls still in flight are not wins or losses yet, so they stay out of the rate.
+      const settled = actions.filter((action) => action.status !== "running");
+      const blocked = settled.filter((action) => action.status === "blocked").length;
+      const failed = settled.filter((action) => action.status === "failed").length;
+      const succeeded = settled.filter((action) => action.status === "success").length;
+      const total = settled.length;
       return {
         templates,
         apps,

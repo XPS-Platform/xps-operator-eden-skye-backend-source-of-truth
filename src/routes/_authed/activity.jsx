@@ -11,7 +11,7 @@ export const Route = createFileRoute("/_authed/activity")({
   component: ActivityPage,
 });
 
-const STATUSES = ["all", "success", "blocked", "failed"];
+const STATUSES = ["all", "success", "running", "blocked", "failed"];
 const SOURCES = ["all", "tavus", "mcp", "console"];
 
 function ActivityPage() {

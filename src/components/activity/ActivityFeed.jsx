@@ -1,5 +1,6 @@
 const STATUS = {
   success: "bg-primary shadow-[0_0_8px_hsl(var(--primary)/0.7)]",
+  running: "bg-sky-400 animate-pulse",
   blocked: "bg-amber-400",
   failed: "bg-destructive",
 };

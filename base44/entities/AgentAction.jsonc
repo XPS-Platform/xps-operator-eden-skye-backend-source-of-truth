@@ -1,7 +1,7 @@
 {
   "name": "AgentAction",
   "type": "object",
-  "description": "One logged action the agent took through the bridge, or one that was refused.",
+  "description": "One logged action the agent took through the bridge, one that was refused, or one that is running right now.",
   "properties": {
     "tool": {
       "type": "string",
@@ -15,11 +15,13 @@
       "type": "string",
       "enum": [
         "success",
+        "running",
         "blocked",
         "failed"
       ],
       "enumColors": [
         "green",
+        "blue",
         "yellow",
         "red"
       ],

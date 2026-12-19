@@ -43,9 +43,11 @@ async function loadProfile(db) {
 // that owner — otherwise the owner's own screens would not be allowed to see it.
 async function record(db, ownerId, entry) {
   try {
-    await db.entities.AgentAction.create({ ...entry, created_by_id: ownerId });
+    const created = await db.entities.AgentAction.create({ ...entry, created_by_id: ownerId });
+    return created?.id ?? null;
   } catch {
     // A failed log write must never turn a successful tool call into an error.
+    return null;
   }
 }
 
@@ -55,15 +57,21 @@ export async function runBridgeTool({ db, tool, args = {} }) {
   const ownerId = profile?.created_by_id;
   const definition = BRIDGE_TOOLS.find((entry) => entry.name === tool);
 
+  // The row opened as "running" below is closed here, so one call is one row from
+  // start to finish — and the console can show what she is doing right now.
+  let runningId = null;
+
   const finish = async (status, summary, result, detail = "") => {
-    await record(db, ownerId, {
+    const entry = {
       tool: tool || "unknown",
       summary,
       status,
       source: "tavus",
       detail: str(detail, 900),
       duration_ms: Date.now() - started,
-    });
+    };
+    const closed = runningId ? await db.entities.AgentAction.update(runningId, entry).catch(() => null) : null;
+    if (!closed) await record(db, ownerId, entry);
     return status === "success" ? { ok: true, tool, result } : { ok: false, tool, error: summary };
   };
 
@@ -81,6 +89,16 @@ export async function runBridgeTool({ db, tool, args = {} }) {
       return finish("blocked", `Blocked ${tool} — deleting needs Full autonomy`, null);
     }
   }
+
+  // Opened before the work starts, so the console shows what she is doing now
+  // rather than only what she finished.
+  runningId = await record(db, ownerId, {
+    tool,
+    summary: `Working — ${String(tool).replace(/_/g, " ")}`,
+    status: "running",
+    source: "tavus",
+    detail: str(JSON.stringify(args ?? {}), 900),
+  });
 
   if (tool === "get_agent_brief") {
     return finish("success", "Loaded her briefing", await buildBriefing(db));

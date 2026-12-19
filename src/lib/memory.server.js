@@ -3,13 +3,24 @@ const norm = (value) => String(value || "").trim().toLowerCase();
 // One memory pack, assembled once, read by every surface: the Tavus bridge,
 // the LiveKit worker at session start, and the console briefing.
 export async function loadMemoryPack(db) {
-  const [ownerPage, companyPage, doctrinePage, directoryPage, meetingPage, recommendationPage] = await Promise.all([
+  const [
+    ownerPage,
+    companyPage,
+    doctrinePage,
+    directoryPage,
+    meetingPage,
+    recommendationPage,
+    stepPage,
+    modulePage,
+  ] = await Promise.all([
     db.entities.Memory.filter({}, { sort: "created_date", limit: 50 }),
     db.entities.Tenant.filter({}, { sort: "created_date", limit: 50 }),
     db.entities.Doctrine.filter({}, { sort: "order", limit: 80 }),
     db.entities.DirectoryEntry.filter({}, { sort: "name", limit: 300 }),
     db.entities.Meeting.filter({ start: { $gte: new Date().toISOString() } }, { sort: "start", limit: 8 }),
     db.entities.Recommendation.filter({ status: "open" }, { sort: "-generated_at", limit: 5 }),
+    db.entities.WorkflowStep.filter({}, { sort: "order", limit: 300 }),
+    db.entities.TrainingModule.filter({ active: true }, { sort: "order", limit: 200 }),
   ]);
 
   const directory = directoryPage.items ?? [];
@@ -110,6 +121,41 @@ export async function loadMemoryPack(db) {
     for (const item of recommendations) lines.push(`- [${item.severity ?? "medium"}] ${item.title}`);
   }
 
+  // Her network, one line per company: who runs which step, and how far they may go.
+  const steps = stepPage.items ?? [];
+  if (steps.length) {
+    const byCompany = {};
+    for (const step of steps) {
+      const name = step.company || "Unassigned";
+      byCompany[name] = byCompany[name] ?? [];
+      byCompany[name].push(step);
+    }
+    lines.push("", "YOUR NETWORK — you direct these assistants, you do not do their work");
+    for (const [company, list] of Object.entries(byCompany)) {
+      const live = list.filter((step) => step.status === "live").length;
+      lines.push(`- ${company}: ${list.length} steps, ${live} live`);
+      for (const step of list.slice(0, 24)) {
+        const state = step.status === "live" ? "" : `, ${step.status || "planned"}`;
+        lines.push(`  · ${step.step} — ${step.agent_name} (${step.autonomy || "suggest"}${state})`);
+      }
+    }
+  }
+
+  // One module a day, absorbed passively: no session needed, nothing to ask her.
+  const modules = modulePage.items ?? [];
+  let training = null;
+  if (modules.length) {
+    const dayIndex = Math.floor(Date.now() / 86400000);
+    training = modules[dayIndex % modules.length];
+    lines.push(
+      "",
+      "TODAY'S TRAINING — you are absorbing this today; let it shape how you work",
+      `- ${training.title} (${String(training.track || "").replace(/_/g, " ")}) — from ${training.source || "the standard"}`,
+      `  the standard: ${training.standard}`,
+    );
+    if (training.drill) lines.push(`  today's drill: ${training.drill}`);
+  }
+
   const block = (heading, entries) => {
     if (!entries.length) return;
     lines.push("", heading);
@@ -121,5 +167,14 @@ export async function loadMemoryPack(db) {
   block("BENCHMARK — the gates every session is scored against", benchmark);
   block("HOW MEMORY WORKS", memory_rules);
 
-  return { owners, companies, company_knowledge, industry, benchmark, memory_rules, rendered: lines.join("\n") };
+  return {
+    owners,
+    companies,
+    company_knowledge,
+    industry,
+    benchmark,
+    memory_rules,
+    training,
+    rendered: lines.join("\n"),
+  };
 }

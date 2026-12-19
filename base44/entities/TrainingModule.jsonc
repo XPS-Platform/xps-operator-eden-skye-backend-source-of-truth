@@ -1,0 +1,98 @@
+{
+  "name": "TrainingModule",
+  "type": "object",
+  "description": "One lesson in her standing curriculum: the benchmark, the source it comes from, and the drill that turns it into behaviour. She absorbs one a day without being asked.",
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "track": {
+      "type": "string",
+      "enum": [
+        "sales",
+        "marketing",
+        "chief_of_staff",
+        "call_center",
+        "support",
+        "bidding",
+        "web",
+        "rnd",
+        "security",
+        "operations",
+        "humanistic"
+      ],
+      "enumColors": [
+        "green",
+        "pink",
+        "purple",
+        "blue",
+        "blue",
+        "yellow",
+        "purple",
+        "green",
+        "red",
+        "gray",
+        "pink"
+      ],
+      "default": "chief_of_staff"
+    },
+    "source": {
+      "type": "string",
+      "description": "The book, standard or framework the module is drawn from"
+    },
+    "standard": {
+      "type": "string",
+      "description": "The benchmark restated as an instruction she can follow"
+    },
+    "drill": {
+      "type": "string",
+      "description": "The small practice that proves it landed"
+    },
+    "applies_to": {
+      "type": "string",
+      "description": "Agent slug or step this sharpens"
+    },
+    "order": {
+      "type": "number",
+      "default": 0
+    },
+    "active": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "title",
+    "track",
+    "standard"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

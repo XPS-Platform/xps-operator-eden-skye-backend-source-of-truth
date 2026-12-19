@@ -1,0 +1,133 @@
+{
+  "name": "WorkflowStep",
+  "type": "object",
+  "description": "One step of a company's operating workflow, and the specialised assistant that owns it. One step, one agent, never two.",
+  "properties": {
+    "company": {
+      "type": "string",
+      "description": "Which company this step belongs to"
+    },
+    "stage": {
+      "type": "string",
+      "enum": [
+        "demand",
+        "qualify",
+        "bid",
+        "deliver",
+        "collect",
+        "support",
+        "retain",
+        "admin",
+        "governance"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "yellow",
+        "green",
+        "green",
+        "pink",
+        "purple",
+        "gray",
+        "red"
+      ],
+      "default": "admin",
+      "description": "Which part of the company's chain this step sits in"
+    },
+    "step": {
+      "type": "string",
+      "description": "The step itself, in the company's own words"
+    },
+    "detail": {
+      "type": "string",
+      "description": "What the assistant actually does in this step"
+    },
+    "agent_name": {
+      "type": "string",
+      "description": "The assistant that owns this step"
+    },
+    "agent_slug": {
+      "type": "string",
+      "description": "Stable handle, matching a role card"
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Bridge tools this step is allowed to use"
+    },
+    "autonomy": {
+      "type": "string",
+      "enum": [
+        "suggest",
+        "act",
+        "full"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "green"
+      ],
+      "default": "suggest"
+    },
+    "pass_bar": {
+      "type": "string",
+      "description": "What a passing run of this step looks like, in observable terms"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "planned",
+        "staffed",
+        "live",
+        "paused"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "planned"
+    },
+    "order": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "company",
+    "step",
+    "agent_name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

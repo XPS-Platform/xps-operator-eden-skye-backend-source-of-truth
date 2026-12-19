@@ -70,7 +70,7 @@ async function twirp({ url, apiKey, apiSecret, method, body, room }) {
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(10_000),
-    redirect: "error",
+    redirect: "manual",
   });
   if (!res.ok) throw new Error(`LiveKit ${method} failed (${res.status})`);
   return res.json().catch(() => ({}));

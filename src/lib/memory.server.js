@@ -56,8 +56,24 @@ export async function loadMemoryPack(db) {
   const industry = sections("industry");
   const benchmark = sections("benchmark");
   const company_knowledge = sections("company");
+  const persona = sections("persona");
 
   const lines = ["MEMORY PACK — read this before you speak."];
+
+  // The clock, so she greets by the actual hour instead of "good morning" at midnight.
+  const clock = new Date().toLocaleString("en-US", {
+    timeZone: "America/New_York",
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  lines.push(
+    "",
+    `RIGHT NOW — ${clock} Eastern.`,
+    "Greet by the clock once, at the top of the session: morning before noon, afternoon until six, evening after. If it is late, notice it. Never greet twice, and never greet with the wrong hour.",
+  );
 
   if (owners.length) {
     lines.push("", "OWNERS (never ask who is speaking)");
@@ -162,6 +178,7 @@ export async function loadMemoryPack(db) {
     for (const entry of entries) lines.push(`- ${entry.title}: ${entry.standard}`);
   };
 
+  block("HOW YOU SOUND", persona);
   block("COMPANY KNOWLEDGE", company_knowledge);
   block("THE TRADE", industry);
   block("BENCHMARK — the gates every session is scored against", benchmark);

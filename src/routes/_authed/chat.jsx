@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import ChatThread from "@/components/chat/ChatThread";
 
 const DESKS = [
-  { name: "eden_skye", label: "Eden Skye" },
+  { name: "eden_skye", label: "Eden Skye · Chief of staff" },
   { name: "shadow", label: "Shadow" },
   { name: "sales_desk", label: "Sales Desk" },
   { name: "bid_desk", label: "Bid Desk" },

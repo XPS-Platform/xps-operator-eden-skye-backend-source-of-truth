@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { teamRecords } from "@/lib/think-tank-team";
+import { benchRecords } from "@/lib/vision-bench";
 
 const requireAdmin = (context) => {
   if (context.user.role !== "admin") throw new Error("Only an app admin can use the prompt library");
@@ -14,12 +15,13 @@ export const getPromptMeta = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     requireAdmin(context);
     const { entities } = context.getBase44();
-    if ((await entities.ThinkTankMember.count({})) === 0) {
-      await entities.ThinkTankMember.bulkCreate(teamRecords());
-    }
+    const seated = await entities.ThinkTankMember.list({ limit: 100 });
+    const seatedSlugs = new Set((seated.items ?? []).map((member) => member.slug));
+    const missing = [...teamRecords(), ...benchRecords()].filter((member) => !seatedSlugs.has(member.slug));
+    if (missing.length) await entities.ThinkTankMember.bulkCreate(missing);
     const [catRows, members, total] = await Promise.all([
       entities.PromptPack.aggregate({ query: {}, groupBy: "category_name" }),
-      entities.ThinkTankMember.filter({}, { sort: "order", limit: 20 }),
+      entities.ThinkTankMember.filter({}, { sort: "order", limit: 60 }),
       entities.PromptPack.count({}),
     ]);
     const categories = (catRows.rows ?? [])

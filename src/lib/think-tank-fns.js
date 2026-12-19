@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireUser } from "@/lib/auth-middleware";
 import { CITIES } from "@/lib/think-tank-seeds";
-import { teamRecords, TEAM } from "@/lib/think-tank-team";
+import { teamRecords } from "@/lib/think-tank-team";
+import { benchRecords } from "@/lib/vision-bench";
 import { runThinkTank } from "@/lib/think-tank.server";
 
 const requireAdmin = (context) => {
@@ -24,19 +25,24 @@ export const getThinkTank = createServerFn({ method: "GET" })
     requireAdmin(context);
     const { entities } = context.getBase44();
 
-    if ((await entities.ThinkTankMember.count({})) === 0) {
-      await entities.ThinkTankMember.bulkCreate(teamRecords());
-    }
+    const seated = await entities.ThinkTankMember.list({ limit: 100 });
+    const seatedSlugs = new Set((seated.items ?? []).map((member) => member.slug));
+    const missing = [...teamRecords(), ...benchRecords()].filter((member) => !seatedSlugs.has(member.slug));
+    if (missing.length) await entities.ThinkTankMember.bulkCreate(missing);
 
-    const [members, runs, cityRows, queryRows, totalScans, latest, briefPage] = await Promise.all([
-      entities.ThinkTankMember.filter({}, { sort: "order", limit: 20 }),
+    const [members, runs, cityRows, queryRows, totalScans, latest] = await Promise.all([
+      entities.ThinkTankMember.filter({}, { sort: "order", limit: 60 }),
       entities.ThinkTankRun.filter({}, { sort: "-created_date", limit: 30 }),
       entities.ThinkTankScan.aggregate({ query: {}, groupBy: "city", sum: ["business_count", "review_total"], avg: ["avg_rating"] }),
       entities.ThinkTankScan.aggregate({ query: {}, groupBy: "query_term", sum: ["business_count", "review_total"], avg: ["avg_rating"] }),
       entities.ThinkTankScan.count({}),
       entities.ThinkTankScan.filter({}, { sort: "-scanned_at", limit: 12 }),
-      entities.PromptPack.filter({ assigned_to: { $in: TEAM.map((member) => member.slug) } }, { limit: 100 }),
     ]);
+
+    const memberSlugs = (members.items ?? []).map((member) => member.slug);
+    const briefPage = memberSlugs.length
+      ? await entities.PromptPack.filter({ assigned_to: { $in: memberSlugs } }, { limit: 100 })
+      : { items: [] };
 
     const byCity = (cityRows.rows ?? [])
       .map((row) => ({

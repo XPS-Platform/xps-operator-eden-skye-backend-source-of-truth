@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import StatStrip from "@/components/thinktank/StatStrip";
 import CityCharts from "@/components/thinktank/CityCharts";
 import QueryTrendCharts from "@/components/thinktank/QueryTrendCharts";
-import MemberCard from "@/components/thinktank/MemberCard";
+import TeamGrid from "@/components/thinktank/TeamGrid";
 import SeedLists from "@/components/thinktank/SeedLists";
 import SourceTable from "@/components/thinktank/SourceTable";
 import RunLog from "@/components/thinktank/RunLog";
@@ -82,11 +82,7 @@ function ThinkTankPage() {
           )}
         </TabsContent>
         <TabsContent value="team" className="mt-4">
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {data.members.map((member) => (
-              <MemberCard key={member.id} member={member} briefs={data.briefs} />
-            ))}
-          </div>
+          <TeamGrid members={data.members} briefs={data.briefs} />
         </TabsContent>
         <TabsContent value="seeds" className="mt-4"><SeedLists /></TabsContent>
         <TabsContent value="sources" className="mt-4"><SourceTable /></TabsContent>

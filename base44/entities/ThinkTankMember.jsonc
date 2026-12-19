@@ -1,7 +1,7 @@
 {
   "name": "ThinkTankMember",
   "type": "object",
-  "description": "One member of the think tank: who they are, what they own, and the ten-skill kit they carry.",
+  "description": "One member of the think tank: who they are, what they own, and the skills they carry.",
   "properties": {
     "name": {
       "type": "string"
@@ -23,14 +23,27 @@
       "items": {
         "type": "string"
       },
-      "description": "The three skills this member leads on"
+      "description": "The skills this member leads on"
     },
     "skills": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "The ten-skill kit"
+      "description": "The skills they carry"
+    },
+    "bench": {
+      "type": "string",
+      "enum": [
+        "core",
+        "vision"
+      ],
+      "enumColors": [
+        "yellow",
+        "purple"
+      ],
+      "default": "core",
+      "description": "Which bench they sit on: the core five, or the Vision Cortex bench"
     },
     "reports_to": {
       "type": "string",

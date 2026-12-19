@@ -81,6 +81,12 @@ export async function buildBriefing(db) {
       category: playbook.category,
     })),
     standards: (standardPage.items ?? []).map((entry) => ({ title: entry.title, section: entry.section })),
+    industry: (standardPage.items ?? [])
+      .filter((entry) => String(entry.section || "").toLowerCase() === "industry")
+      .map((entry) => ({ title: entry.title, standard: entry.body })),
+    benchmark: (standardPage.items ?? [])
+      .filter((entry) => String(entry.section || "").toLowerCase() === "benchmark")
+      .map((entry) => ({ title: entry.title, standard: entry.body })),
     workspace: { templates: templateCount, apps: appCount },
     recent_briefings: (briefingPage.items ?? []).map((entry) => ({
       date: entry.briefing_date,

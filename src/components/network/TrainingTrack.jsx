@@ -32,7 +32,14 @@ export default function TrainingTrack({ modules }) {
             <ul className="divide-y divide-border/50">
               {rows.map((row) => (
                 <li key={row.id} className="px-5 py-3.5">
-                  <p className="text-[13px] font-medium text-foreground/90">{row.title}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-[13px] font-medium text-foreground/90">{row.title}</p>
+                    {row.scheduled_for ? (
+                      <span className="rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-primary">
+                        {row.scheduled_for.slice(5)} · {row.slot ?? "morning"}
+                      </span>
+                    ) : null}
+                  </div>
                   {row.source ? (
                     <p className="mt-0.5 font-mono text-[9.5px] uppercase tracking-[0.14em] text-muted-foreground">
                       {row.source}

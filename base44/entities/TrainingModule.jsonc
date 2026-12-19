@@ -59,6 +59,23 @@
     "active": {
       "type": "boolean",
       "default": true
+    },
+    "scheduled_for": {
+      "type": "string",
+      "description": "Date this lesson is taught, YYYY-MM-DD. Empty means it rides the rotation instead."
+    },
+    "slot": {
+      "type": "string",
+      "enum": [
+        "morning",
+        "evening"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue"
+      ],
+      "default": "morning",
+      "description": "Which of the two daily sessions it belongs to"
     }
   },
   "required": [

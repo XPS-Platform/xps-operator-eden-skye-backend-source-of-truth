@@ -186,7 +186,19 @@ export async function loadMemoryPack(db) {
     const easternHour = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" })).getHours();
     const evening = easternHour >= 12;
     const slot = Math.floor(now.getTime() / 86400000) * 2 + (evening ? 1 : 0);
-    training = modules[slot % modules.length];
+    // A dated lesson wins over the rotation, so a planned week is actually taught
+    // on the day it was planned for.
+    const today = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+    const slotName = evening ? "evening" : "morning";
+    const scheduled = modules.find(
+      (module) => module.scheduled_for === today && (module.slot ?? "morning") === slotName,
+    );
+    training = scheduled ?? modules[slot % modules.length];
     lines.push(
       "",
       evening

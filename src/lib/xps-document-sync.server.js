@@ -84,7 +84,7 @@ function driveClient(accessToken) {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       response = await fetch(url, {
         headers: { Authorization: "Bearer " + accessToken },
-        signal: AbortSignal.timeout(10_000), redirect: "error",
+        signal: AbortSignal.timeout(10_000), redirect: "manual",
       });
       if (response.ok) return response;
       if (attempt === 0 && [429, 500, 502, 503, 504].includes(response.status)) {
@@ -159,7 +159,7 @@ async function verifyPrivate(service, version) {
     file_uri: version.file_uri, expires_in: 60,
   });
   if (!signedUrl || new URL(signedUrl).protocol !== "https:") throw failure("PRIVATE_URL_INVALID");
-  const response = await fetch(signedUrl, { signal: AbortSignal.timeout(10_000), redirect: "error" });
+  const response = await fetch(signedUrl, { signal: AbortSignal.timeout(10_000), redirect: "manual" });
   const bytes = await readBounded(response);
   if (bytes.byteLength !== version.size_bytes || sha256(bytes) !== version.sha256) throw failure("SNAPSHOT_HASH_MISMATCH");
 }

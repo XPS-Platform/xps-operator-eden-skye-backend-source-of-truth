@@ -2,10 +2,20 @@
   "name": "XPS Private Document Refresh",
   "description": "Hourly refresh of approved Documents and Receipts into private snapshots. Daily source reconciliation and weekly verification of current snapshots run when due. Existing Eden Operations monitor remains separate.",
   "trigger": {
+    "condition": null,
     "config": {
       "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
       "cron_expression": "35 * * * *",
-      "timezone": "America/New_York"
+      "one_time_date": null,
+      "timezone": "America/New_York",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
     }
   },
   "definition": {

@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   Layers,
   ListChecks,
+  MessageSquare,
   Mic,
   Network as NetworkIcon,
   Phone,
@@ -29,6 +30,7 @@ import {
 export const NAV_ITEMS = [
   { to: "/", label: "Control room", icon: LayoutDashboard },
   { to: "/talk", label: "Talk", icon: Phone },
+  { to: "/chat", label: "Chat", icon: MessageSquare },
   { to: "/voice", label: "Live voice", icon: Mic },
   { to: "/voice-control", label: "Voice control", icon: SlidersHorizontal },
   { to: "/briefing", label: "Briefing", icon: Compass },

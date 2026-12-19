@@ -12,9 +12,42 @@ function TalkPage() {
   const room = useRef(null);
   const media = useRef(null);
   const busy = useRef(false);
+  const audioTracks = useRef(new Set());
+  const outputLevel = useRef(1);
   const mounted = useRef(false);
   const [gate, setGate] = useState("checking");
   const [call, setCall] = useState("idle");
+  const [level, setLevel] = useState(100);
+  const [muted, setMuted] = useState(false);
+  const [micMuted, setMicMuted] = useState(false);
+  const [adjustingMic, setAdjustingMic] = useState(false);
+  const savedLevels = useRef({ A: 100, B: 75 });
+  const [bank, setBank] = useState("A");
+  function applyOutput(value, silence) {
+    outputLevel.current = silence ? 0 : value / 100;
+    for (const track of audioTracks.current) track.setVolume(outputLevel.current);
+  }
+  function chooseBank(which) {
+    setBank(which);
+    setLevel(savedLevels.current[which]);
+    applyOutput(savedLevels.current[which], muted);
+  }
+  function changeLevel(value) {
+    savedLevels.current[bank] = value;
+    setLevel(value);
+    applyOutput(value, muted);
+  }
+  async function toggleMic() {
+    const active = room.current;
+    if (!active || adjustingMic) return;
+    setAdjustingMic(true);
+    try {
+      await active.localParticipant.setMicrophoneEnabled(micMuted);
+      if (room.current === active) setMicMuted(!micMuted);
+    } catch {
+      if (room.current === active) setCall("mic-error");
+    } finally { setAdjustingMic(false); }
+  }
   useEffect(() => {
     mounted.current = true;
     let cancelled = false;
@@ -32,6 +65,8 @@ function TalkPage() {
     const clear = () => {
       if (room.current === nextRoom) {
         room.current = null;
+        audioTracks.current.clear();
+        setMicMuted(false);
         media.current?.replaceChildren();
         if (mounted.current) setCall("idle");
       }
@@ -39,10 +74,17 @@ function TalkPage() {
     nextRoom.on(RoomEvent.TrackSubscribed, (track) => {
       if (room.current !== nextRoom || !media.current) return;
       const element = track.attach();
+      if (track.kind === "audio") {
+        audioTracks.current.add(track);
+        track.setVolume(outputLevel.current);
+      }
       if (track.kind === "video") { element.playsInline = true; element.className = "h-full w-full object-cover"; }
       media.current.appendChild(element);
     });
-    nextRoom.on(RoomEvent.TrackUnsubscribed, (track) => track.detach().forEach((element) => element.remove()));
+    nextRoom.on(RoomEvent.TrackUnsubscribed, (track) => {
+      audioTracks.current.delete(track);
+      track.detach().forEach((element) => element.remove());
+    });
     nextRoom.on(RoomEvent.Disconnected, clear);
     try {
       const ticket = await admit();
@@ -73,14 +115,36 @@ function TalkPage() {
           gate === "locked" ? "Live calls are off in this preview." :
           call === "connecting" ? "Connecting Eden…" :
           call === "connected" ? "Room connected." :
+          call === "mic-error" ? "The room is connected, but the microphone setting could not be changed." :
           call === "error" ? "The call could not start. Check microphone access and the private voice setup." :
           "Ready to start a private call."}
       </p>
       <div className="flex gap-3">
         <button type="button" className="rounded-xl bg-primary px-5 py-3 text-primary-foreground disabled:opacity-50" onClick={start}
-          disabled={gate !== "ready" || call === "connecting" || call === "connected"}>Talk to Eden</button>
-        {call === "connected" && <button type="button" className="rounded-xl border px-5 py-3" onClick={() => void room.current?.disconnect()}>End call</button>}
+          disabled={gate !== "ready" || call === "connecting" || call === "connected" || call === "mic-error"}>Talk to Eden</button>
+        {(call === "connected" || call === "mic-error") && <button type="button" className="rounded-xl border px-5 py-3" onClick={() => void room.current?.disconnect()}>End call</button>}
       </div>
+      <section aria-labelledby="voice-mixer" className="space-y-4 rounded-2xl border bg-card p-5">
+        <div><h2 id="voice-mixer" className="text-lg font-semibold">Voice mixer</h2>
+          <p className="text-sm text-muted-foreground">Playback changes apply immediately during a call. A/B here compares playback levels, not different models.</p></div>
+        <div className="flex flex-wrap gap-2" aria-label="Playback level presets">
+          {["A", "B"].map((which) => <button key={which} type="button" aria-pressed={bank === which}
+            className="rounded-lg border px-4 py-2 aria-pressed:bg-muted" onClick={() => chooseBank(which)}>{which}</button>)}
+          <button type="button" className="rounded-lg border px-4 py-2" onClick={() => changeLevel(100)}>Reset level</button>
+        </div>
+        <div className="space-y-2">
+          <label htmlFor="eden-output-level" className="flex justify-between text-sm font-medium">Eden’s volume <span>{level}%</span></label>
+          <input id="eden-output-level" className="h-7 w-full accent-primary" type="range" min="0" max="100" value={level}
+            onChange={(event) => changeLevel(Number(event.currentTarget.value))} />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" aria-pressed={muted} className="rounded-lg border px-4 py-2"
+            onClick={() => { setMuted(!muted); applyOutput(level, !muted); }}>{muted ? "Unmute playback" : "Mute playback"}</button>
+          <button type="button" aria-pressed={micMuted} className="rounded-lg border px-4 py-2 disabled:opacity-50"
+            disabled={adjustingMic || (call !== "connected" && call !== "mic-error")} onClick={() => void toggleMic()}>{micMuted ? "Unmute microphone" : "Mute microphone"}</button>
+        </div>
+        <p className="text-xs text-muted-foreground">Changing Eden’s model voice or conversational instructions requires a new call. No pause or interruption sensitivity slider is active for GPT-Live.</p>
+      </section>
     </section>
   );
 }

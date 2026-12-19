@@ -6,6 +6,7 @@ import PageHeader from "@/components/console/PageHeader";
 import DocList from "@/components/blueprints/DocList";
 import DocViewer from "@/components/blueprints/DocViewer";
 import NumberedViewer from "@/components/blueprints/NumberedViewer";
+import BackendProgress from "@/components/blueprints/BackendProgress";
 import { PREVIEW_RECEIPT_INDEX, PREVIEW_SECTIONS } from "@/components/blueprints/preview-fixtures";
 import { listBlueprints, setBlueprintStatus } from "@/lib/blueprint-fns";
 import { openOperatorPreview } from "@/lib/blueprint-preview-fns";
@@ -43,6 +44,7 @@ function BlueprintPreview() {
         title="Numbered checklist preview"
         description="A private, unmerged preview of the vault's numbering and checkbox states. Fixtures only: no record is read, written or seeded on this view."
       />
+      <BackendProgress />
       <NumberedViewer sections={PREVIEW_SECTIONS} receiptIndex={PREVIEW_RECEIPT_INDEX} />
     </div>
   );

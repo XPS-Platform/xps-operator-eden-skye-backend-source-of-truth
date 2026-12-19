@@ -1,13 +1,14 @@
 {
   "name": "EvalRun",
   "type": "object",
-  "description": "One scored assessment of her in a role: the five axes plus the hard gates that decide pass, watch or fail.",
+  "description": "One scored assessment of her in a role: the five axes plus the hard gates that decide pass, watch or fail. Training runs write one row per judge.",
   "properties": {
     "role_slug": {
       "type": "string"
     },
     "role_name": {
-      "type": "string"
+      "type": "string",
+      "description": "The role scored, or the judge who scored it on a training run"
     },
     "human": {
       "type": "number",
@@ -47,6 +48,35 @@
     },
     "notes": {
       "type": "string"
+    },
+    "hard_ball": {
+      "type": "string",
+      "description": "The hard question the judge would throw next"
+    },
+    "phase": {
+      "type": "string",
+      "enum": [
+        "baseline",
+        "retest"
+      ],
+      "enumColors": [
+        "yellow",
+        "green"
+      ],
+      "default": "baseline",
+      "description": "Opening test or the re-test after teaching"
+    },
+    "day": {
+      "type": "number",
+      "description": "Which day of the seven-day program"
+    },
+    "judge_key": {
+      "type": "string",
+      "description": "Which picky judge scored this round"
+    },
+    "module_key": {
+      "type": "string",
+      "description": "Day and phase this round belongs to, e.g. d3-retest"
     },
     "verdict": {
       "type": "string",

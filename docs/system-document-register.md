@@ -65,6 +65,17 @@ Status values: `FETCHED` = read this session · `PENDING` = listed, not yet read
 
 ---
 
+## Tier 5 — How she writes and speaks
+
+| # | Standard | Document | URL | What it governs | Status |
+|---|---|---|---|---|---|
+| 1 | ISO | Plain language — Part 1: governing principles and guidelines (ISO 24495-1:2023) | iso.org catalogue record (ISO 24495-1:2023) | Four principles: relevant, findable, understandable, usable | FETCHED (summary) 2026-12-19 |
+| 2 | US GSA | Plain language guide series, adapted from PlainLanguage.gov | https://digital.gov/guides/plain-language | Plain Writing Act of 2010: content written for its specific audience | FETCHED 2026-12-19 |
+| 3 | US GSA | Federal Plain Language Guidelines | https://www.plainlanguage.gov/guidelines/ | Grade level follows the reader, not a fixed number | FETCHED 2026-12-19 |
+| 4 | Readability | Flesch-Kincaid grade level | standard formula (206.835 − 1.015×ASL − 84.6×ASW for reading ease) | 8.0 is the working target for business writing to a general audience | FETCHED (formula) 2026-12-19 |
+
+---
+
 ## Known contradictions to keep resolving
 
 1. **Her model.** Profile stores `gpt-6.1-sol`; OpenAI's current line is 6.3 Astra / 6.2 Sol / 6.1 Terra / 6 Luna. Base44's voice guide still names `gpt-6.1-sol`. Resolution requires one live call, not a guess.

@@ -5,11 +5,19 @@ import { toast } from "sonner";
 import PageHeader from "@/components/console/PageHeader";
 import DocList from "@/components/blueprints/DocList";
 import DocViewer from "@/components/blueprints/DocViewer";
+import NumberedViewer from "@/components/blueprints/NumberedViewer";
+import { PREVIEW_RECEIPT_INDEX, PREVIEW_SECTIONS } from "@/components/blueprints/preview-fixtures";
 import { listBlueprints, setBlueprintStatus } from "@/lib/blueprint-fns";
+import { openOperatorPreview } from "@/lib/blueprint-preview-fns";
 
 export const Route = createFileRoute("/_authed/blueprints")({
   ssr: false,
-  loader: () => listBlueprints(),
+  // ?preview=1 renders synthetic fixtures and never reaches the vault. The
+  // normal loader seeds missing documents, so the preview takes the operator
+  // gate instead: no read, no write, no seed.
+  validateSearch: (search) => (String(search?.preview ?? "") === "1" ? { preview: true } : {}),
+  loaderDeps: ({ search }) => ({ preview: search?.preview === true }),
+  loader: ({ deps }) => (deps.preview ? openOperatorPreview() : listBlueprints()),
   head: () => ({
     meta: [
       { title: "Blueprints — XPS Operator" },
@@ -23,6 +31,24 @@ export const Route = createFileRoute("/_authed/blueprints")({
 });
 
 function BlueprintsPage() {
+  const { preview } = Route.useSearch();
+  return preview ? <BlueprintPreview /> : <VaultPage />;
+}
+
+function BlueprintPreview() {
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Blueprints · preview"
+        title="Numbered checklist preview"
+        description="A private, unmerged preview of the vault's numbering and checkbox states. Fixtures only: no record is read, written or seeded on this view."
+      />
+      <NumberedViewer sections={PREVIEW_SECTIONS} receiptIndex={PREVIEW_RECEIPT_INDEX} />
+    </div>
+  );
+}
+
+function VaultPage() {
   const loaded = Route.useLoaderData();
   const [items, setItems] = useState(loaded ?? []);
   const [kind, setKind] = useState("");

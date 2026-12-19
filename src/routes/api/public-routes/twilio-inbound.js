@@ -7,8 +7,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { verifyTwilioSignature } from "@/lib/twilio.server";
 import { answerCaller, callHistory, identifyCaller, logTurn } from "@/lib/eden-voice-brain.server";
 
-// The neural Polly voice, not the old robotic one.
-const VOICE = "Polly.Joanna-Neural";
+// Polly's generative voice: the most human-sounding one Twilio speaks on a call.
+const VOICE = "Polly.Joanna-Generative";
 
 const escapeXml = (value) =>
   String(value ?? "").replace(/[<>&'"]/g, (character) => {

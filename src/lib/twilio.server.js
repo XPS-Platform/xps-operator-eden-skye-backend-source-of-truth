@@ -70,7 +70,7 @@ export async function sendSms({ to, body, media = [] }) {
 export async function placeCall({ to, message }) {
   const { from } = credentials();
   const spoken = String(message ?? "").slice(0, 600);
-  const twiml = `<Response><Say voice="Polly.Joanna">${escapeXml(spoken)}</Say></Response>`;
+  const twiml = `<Response><Say voice="Polly.Joanna-Generative">${escapeXml(spoken)}</Say></Response>`;
   const call = await post("/Calls.json", { To: toE164(to), From: from, Twiml: twiml });
   return { sid: call.sid, status: call.status, to: call.to, from: call.from };
 }

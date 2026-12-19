@@ -151,10 +151,14 @@ closes `expired`, the job stays `queued`, and the next valid wake continues it.
 Hosted sandbox execution is **OFF**. Each binding is a separate, unstarted piece of
 work; none of them is simulated here:
 
-1. **Atomic store adapter.** The loop needs `insertIfAbsent` and `updateIf` on the
-   hosted entity API. It has neither; `test/universal-backend.test.js` reproduces the
-   resulting check-then-create double admission on purpose. Until an adapter provides
-   the guarantee, hosted admission is unsafe.
+1. **Atomic store adapter — local half done, hosted half still missing.**
+   `sqlite-store.js` now provides `insertIfAbsent` and `updateIf` with real
+   guarantees on a local SQLite file: a true `UNIQUE` admission tuple, transactional
+   fenced updates, bounded busy handling. It is proven across concurrent processes and
+   a restart on one host (`EMBEDDED-STORE.md`). What it does **not** provide is a
+   hosted binding: the entity API still has no insert-if-absent, the file does not
+   survive host replacement, and it must never be shared across nodes without shared
+   locking. Hosted admission therefore remains unsafe until that binding exists.
 2. **Isolated executor.** No deny-all-egress executor exists in this branch. The
    installed `@vercel/sandbox` package does not load in this runtime, and no adapter
    wraps it. Isolation is therefore unproven, not merely unconfigured.

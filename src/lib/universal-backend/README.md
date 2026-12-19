@@ -14,6 +14,10 @@ provider receipt, credits / USD / compute kept apart, and explicitly not a proje
 Sandbox mode: [`SANDBOX-MODE.md`](./SANDBOX-MODE.md) — the audit and the WORK/SESSION
 model, on in the local fixture only, with the hosted bindings still missing named.
 
+Embedded store: [`EMBEDDED-STORE.md`](./EMBEDDED-STORE.md) — a real SQLite file behind
+the same store interface, proven across concurrent processes and a restart on one
+host; cross-sandbox persistence still unproven, and said so.
+
 ## What is here
 
 | Boundary | File | Guarantee it demonstrates |
@@ -31,6 +35,7 @@ model, on in the local fixture only, with the hosted bindings still missing name
 | cycle | `cycle.js` | continuous checkpointed "pick next eligible step" cycle; routine faults healed without a human; acceptance only when every lane is accepted |
 | projection | `sheets-projection.js` | disabled-by-default Sheets log projection; ledger stays authoritative; one row per stable event; an outage only lags reporting (see `SOP.md` §12) |
 | sandbox mode | `session.js` | WORK vs SESSION: a disposable window (wall clock + step cap) over a durable job; a session ending leaves the work resumable, never done or cancelled (see `SANDBOX-MODE.md`) |
+| store | `sqlite-store.js` | the same store interface on a real engine: true `UNIQUE` admission, transactional fenced updates, bounded busy handling, versioned file (see `EMBEDDED-STORE.md`) |
 
 ## Routine operation needs no human
 
@@ -53,6 +58,8 @@ accepted receipt, at which point one explicit acceptance receipt is written.
 ```
 node --import ./test/helpers/register.mjs --test test/universal-backend.test.js
 node --import ./test/helpers/register.mjs --test test/universal-backend-cycle.test.js
+node --import ./test/helpers/register.mjs --test test/sandbox-session.test.js
+node --import ./test/helpers/register.mjs --test test/sqlite-store.test.js
 ```
 
 The tests run against `test/fixtures/local-store.js`, a disposable JSON store. Its
@@ -60,6 +67,10 @@ mutators are synchronous between check and write, which is what makes
 `insertIfAbsent` and `updateIf` genuinely atomic there. The hosted entity API has no
 insert-if-absent, so the same guarantee does not transfer; one test reproduces the
 hosted check-then-create hazard on purpose to show the difference.
+
+`test/sqlite-store.test.js` runs the same interface against a real SQLite file, with
+several operating-system processes racing one key. That is the stronger evidence, and
+it is still local: the file survives a process restart, not yet a host replacement.
 
 ## What is intentionally not enabled
 

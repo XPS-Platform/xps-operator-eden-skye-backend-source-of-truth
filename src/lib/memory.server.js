@@ -3,11 +3,14 @@ const norm = (value) => String(value || "").trim().toLowerCase();
 // One memory pack, assembled once, read by every surface: the Tavus bridge,
 // the LiveKit worker at session start, and the console briefing.
 export async function loadMemoryPack(db) {
-  const [ownerPage, companyPage, doctrinePage] = await Promise.all([
+  const [ownerPage, companyPage, doctrinePage, directoryPage] = await Promise.all([
     db.entities.Memory.filter({}, { sort: "created_date", limit: 50 }),
     db.entities.Tenant.filter({}, { sort: "created_date", limit: 50 }),
     db.entities.Doctrine.filter({}, { sort: "order", limit: 80 }),
+    db.entities.DirectoryEntry.filter({}, { sort: "name", limit: 300 }),
   ]);
+
+  const directory = directoryPage.items ?? [];
 
   const owners = (ownerPage.items ?? []).map((owner) => ({
     key: owner.owner_key || "",
@@ -59,6 +62,16 @@ export async function loadMemoryPack(db) {
       lines.push(`- ${company.name}${company.line_of_business ? ` — ${company.line_of_business}` : ""}`);
       if (company.notes) lines.push(`  ${company.notes}`);
     }
+  }
+
+  if (directory.length) {
+    const count = (group) => directory.filter((entry) => (entry.group || "corporate") === group).length;
+    lines.push(
+      "",
+      "TEAM DIRECTORY",
+      `- ${directory.length} people and locations on file: ${count("corporate")} corporate, ${count("warehouse")} warehouse, ${count("store")} store locations.`,
+      "  Never guess a colleague's name, extension or number. Call lookup_directory with the name, extension, phone number or city, then read back only the row that was asked for — never the whole list.",
+    );
   }
 
   const block = (heading, entries) => {

@@ -1,0 +1,76 @@
+{
+  "description": "Pulls the calendar into her memory, keeps the directory and Google Contacts in step in both directions, then runs the daily audit that files recommendations. This is the Base44 schedule that replaces the Vercel crons for this work.",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "xps_daily_sync_and_audit",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "sync_calendar": {
+          "call": "invoke_server_route",
+          "with": {
+            "path": "/api/public-routes/eden-sync/calendar",
+            "method": "POST",
+            "body": {}
+          },
+          "then": "sync_directory",
+          "x-base44": {
+            "title": "Sync the calendar",
+            "description": "Meetings into her memory"
+          }
+        }
+      },
+      {
+        "sync_directory": {
+          "call": "invoke_server_route",
+          "with": {
+            "path": "/api/public-routes/eden-sync/directory",
+            "method": "POST",
+            "body": {}
+          },
+          "then": "run_audit",
+          "x-base44": {
+            "title": "Sync the directory",
+            "description": "Both directions with Contacts"
+          }
+        }
+      },
+      {
+        "run_audit": {
+          "call": "invoke_server_route",
+          "with": {
+            "path": "/api/public-routes/eden-sync/audit",
+            "method": "POST",
+            "body": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Run the daily audit",
+            "description": "Gaps, risks and recommendations"
+          }
+        }
+      }
+    ]
+  },
+  "name": "XPS Daily Sync and Audit",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "15 6 * * *",
+      "one_time_date": null,
+      "timezone": "America/New_York",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  }
+}

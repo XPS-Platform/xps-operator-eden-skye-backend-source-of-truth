@@ -3,14 +3,18 @@ const norm = (value) => String(value || "").trim().toLowerCase();
 // One memory pack, assembled once, read by every surface: the Tavus bridge,
 // the LiveKit worker at session start, and the console briefing.
 export async function loadMemoryPack(db) {
-  const [ownerPage, companyPage, doctrinePage, directoryPage] = await Promise.all([
+  const [ownerPage, companyPage, doctrinePage, directoryPage, meetingPage, recommendationPage] = await Promise.all([
     db.entities.Memory.filter({}, { sort: "created_date", limit: 50 }),
     db.entities.Tenant.filter({}, { sort: "created_date", limit: 50 }),
     db.entities.Doctrine.filter({}, { sort: "order", limit: 80 }),
     db.entities.DirectoryEntry.filter({}, { sort: "name", limit: 300 }),
+    db.entities.Meeting.filter({ start: { $gte: new Date().toISOString() } }, { sort: "start", limit: 8 }),
+    db.entities.Recommendation.filter({ status: "open" }, { sort: "-generated_at", limit: 5 }),
   ]);
 
   const directory = directoryPage.items ?? [];
+  const meetings = meetingPage.items ?? [];
+  const recommendations = recommendationPage.items ?? [];
 
   const owners = (ownerPage.items ?? []).map((owner) => ({
     key: owner.owner_key || "",
@@ -72,6 +76,38 @@ export async function loadMemoryPack(db) {
       `- ${directory.length} people and locations on file: ${count("corporate")} corporate, ${count("warehouse")} warehouse, ${count("store")} store locations.`,
       "  Never guess a colleague's name, extension or number. Call lookup_directory with the name, extension, phone number or city, then read back only the row that was asked for — never the whole list.",
     );
+  }
+
+  if (meetings.length) {
+    const nameOf = (email) => {
+      const found = directory.find((entry) => (entry.emails ?? []).some((value) => norm(value) === norm(email)));
+      return found ? found.name : email;
+    };
+    lines.push("", "UPCOMING MEETINGS — know these before you speak");
+    for (const meeting of meetings.slice(0, 5)) {
+      const start = String(meeting.start || "");
+      const when = /^\d{4}-\d{2}-\d{2}$/.test(start)
+        ? `${start} (all day)`
+        : start
+          ? new Date(start).toLocaleString("en-US", {
+              timeZone: "America/New_York",
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+              hour: "numeric",
+              minute: "2-digit",
+            })
+          : "";
+      const who = (meeting.attendees ?? []).map(nameOf).slice(0, 6).join(", ");
+      lines.push(`- ${when} — ${meeting.title}${who ? ` · with ${who}` : ""}`);
+      const agenda = String(meeting.agenda || "").trim();
+      lines.push(agenda ? `  agenda: ${agenda.slice(0, 400)}` : "  agenda: not written on the invite — ask, never invent one");
+    }
+  }
+
+  if (recommendations.length) {
+    lines.push("", "OPEN RECOMMENDATIONS — from the daily audit, raise the ones that fit");
+    for (const item of recommendations) lines.push(`- [${item.severity ?? "medium"}] ${item.title}`);
   }
 
   const block = (heading, entries) => {

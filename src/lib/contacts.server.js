@@ -63,16 +63,20 @@ export async function syncDirectoryToContacts(db) {
   ]);
 
   const known = new Set();
+  const knownNames = new Set();
+  // A row with no address is matched on name plus number — never name alone, or
+  // five stores all called "Xtreme West" collapse into one contact.
+  const nameKey = (name, phone) => `${key(name)}|${key(phone)}`;
   for (const person of contacts) {
     for (const email of person.emailAddresses ?? []) known.add(key(email.value));
+    const name = person.names?.[0]?.displayName;
+    if (name) knownNames.add(nameKey(name, person.phoneNumbers?.[0]?.value));
   }
 
   const entries = [COMPANY, ...(directoryPage.items ?? [])].filter((entry) => {
     const emails = (entry.emails ?? []).map(key).filter(Boolean);
-    // A row with no address can only be matched on its name, which Google does
-    // not index reliably, so those are always attempted once and left to dedupe
-    // on the contact itself rather than being silently dropped.
-    return !emails.length || !emails.every((email) => known.has(email));
+    if (!emails.length) return !knownNames.has(nameKey(entry.name, entry.phone));
+    return !emails.every((email) => known.has(email));
   });
 
   let created = 0;
@@ -94,6 +98,7 @@ export async function syncDirectoryToContacts(db) {
     for (const result of settled) {
       if (result.ok) {
         created += 1;
+        knownNames.add(key(result.entry.name));
         for (const email of result.entry.emails ?? []) known.add(key(email));
       } else {
         failed += 1;

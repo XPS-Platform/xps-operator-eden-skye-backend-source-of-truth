@@ -3,8 +3,9 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { BLUEPRINT_SEED } from "@/lib/blueprints/seed";
 import { BLUEPRINT_ADDENDUM } from "@/lib/blueprints/addendum";
+import { BLUEPRINT_EXECUTION } from "@/lib/blueprints/execution";
 
-const SEED = [...BLUEPRINT_SEED, ...BLUEPRINT_ADDENDUM];
+const SEED = [...BLUEPRINT_SEED, ...BLUEPRINT_ADDENDUM, ...BLUEPRINT_EXECUTION];
 
 const requireAdmin = (context) => {
   if (context.user.role !== "admin") throw new Error("Only an app admin can open the vault");

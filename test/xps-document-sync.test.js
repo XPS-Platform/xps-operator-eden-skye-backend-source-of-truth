@@ -45,7 +45,7 @@ function fixture(options={}){
       return new Response(options.corruptSnapshot?"wrong":saved);
     }
     assert.equal(url.hostname,"www.googleapis.com");
-    assert.equal(init.headers.Authorization,"Bearer fake-test-oauth");assert.equal(init.redirect,"error");
+    assert.equal(init.headers.Authorization,"Bearer fake-test-oauth");assert.equal(init.redirect,"manual");
     const id=url.pathname.split("/").at(-1);
     if(SOURCE_FOLDERS.some(f=>f.id===id))return Response.json({id,mimeType:"application/vnd.google-apps.folder",parents:[options.badRoot?"other-parent":CANONICAL_FOLDER],trashed:false});
     if(id==="files"){

@@ -19,6 +19,7 @@ import {
   useWorkspaceStats,
 } from "@/hooks/useWorkspace";
 import { toFeedItem } from "@/lib/format";
+import XtremePromptIntake from "@/components/prompts/XtremePromptIntake";
 
 export const Route = createFileRoute("/_authed/")({
   head: () => ({ meta: [{ title: "Control room — Operator" }] }),
@@ -51,6 +52,7 @@ function ControlRoom() {
 
   return (
     <div className="space-y-10">
+      <XtremePromptIntake />
       <PageHeader
         eyebrow="Control room"
         title={agent ? `She works inside your Base44.` : "Give her a way in."}

@@ -49,15 +49,23 @@ function fixture(options={}){
     const id=url.pathname.split("/").at(-1);
     if(SOURCE_FOLDERS.some(f=>f.id===id))return Response.json({id,mimeType:"application/vnd.google-apps.folder",parents:[options.badRoot?"other-parent":CANONICAL_FOLDER],trashed:false});
     if(id==="files"){
+      if(options.emptyPages) return Response.json({files:[],nextPageToken:"repeat"});
       if(options.listFailure) return new Response("",{status:403});
       const first=url.searchParams.get("q").includes(SOURCE_FOLDERS[0].id);
-      return Response.json({files:sourceExists&&first?[meta]:[]});
+      return Response.json({files:sourceExists&&first?Array.from({length:options.fileCount||1},(_,i)=>({...meta,id:"source-"+(i+1)})):[]});
     }
-    assert.equal(id,"source-1");
+    assert.match(id,/^source-[0-9]+$/);
     if(url.searchParams.get("alt")==="media")return new Response(bytes);
     metadataReads+=1;
     return Response.json({...meta,version:options.sourceRace?"2":"1",parents:options.sourceMove?["other-folder"]:meta.parents});
   };
+  if(options.seedOldVersions){
+    for(let i=1;i<=(options.fileCount||1);i+=1){
+      const uri="private/seed-"+i;blobs.set(uri,bytes);
+      entities.XpsDocumentVersion.rows.push({id:"seed-"+i,file_id:"source-"+i,source_version:"1:"+meta.modifiedTime+":",file_uri:uri,
+        sha256:createHash("sha256").update(bytes).digest("hex"),size_bytes:bytes.length,verified_at:"2020-01-01T00:00:00Z"});
+    }
+  }
   return {base44,entities,fetch,blobs,get uploads(){return uploads;},get metadataReads(){return metadataReads;},removeSource(){sourceExists=false;}};
 }
 async function withFetch(f,fn){
@@ -115,6 +123,20 @@ test("one scalar-ID lease permits only one simultaneous writer",async()=>{
   assert.equal(results.filter(Boolean).length,1);assert.ok(["a","b"].includes(c.rows[0].lease_owner));
 });
 
+test("weekly verification advances beyond its first bounded batch",async()=>{
+  const f=fixture({fileCount:21,seedOldVersions:true});
+  await withFetch(f,async()=>{
+    const a=await runDocumentRefresh(f.base44);assert.equal(a.status,"attention");assert.equal(a.snapshots_verified,20);assert.equal(a.pending_count,1);
+    assert.equal(f.entities.XpsDocumentSyncControl.rows[0].last_integrity_at,0);
+    const b=await runDocumentRefresh(f.base44);assert.equal(b.status,"completed");assert.equal(b.snapshots_verified,1);assert.equal(b.integrity_verified,true);
+  });
+});
+
+test("empty pages with continuation tokens hit the inventory page cap",async()=>{
+  const f=fixture({emptyPages:true});
+  await withFetch(f,async()=>{const r=await runDocumentRefresh(f.base44);assert.equal(r.status,"failed");assert.ok(r.error_codes.includes("INVENTORY_PAGE_LIMIT"));assert.equal(f.uploads,0);});
+});
+
 test("sensitive names and content are excluded; response bytes are bounded",async()=>{
   for(const n of[".env","eden-private.pem","ADMIN Notes.md","credentials.json","Secrets.txt"])assert.equal(excludedName(n),true);
   assert.equal(excludedName("Enterprise-Architecture-and-Approval-Package.md"),false);
@@ -122,5 +144,5 @@ test("sensitive names and content are excluded; response bytes are bounded",asyn
   assert.equal(containsCredential(new TextEncoder().encode("Ordinary knowledge"),"text/plain"),false);
   await assert.rejects(readBounded(new Response("a".repeat(65)),64),/FILE_TOO_LARGE/);
   const f=fixture({content:"-----BEGIN PRIVATE KEY-----"});
-  await withFetch(f,async()=>{const r=await runDocumentRefresh(f.base44);assert.equal(r.status,"failed");assert.equal(f.uploads,0);assert.ok(r.error_codes.includes("SENSITIVE_CONTENT_EXCLUDED"));});
+  await withFetch(f,async()=>{const r=await runDocumentRefresh(f.base44);assert.equal(r.status,"attention");assert.equal(f.uploads,0);assert.ok(r.attention_codes.includes("SENSITIVE_CONTENT_EXCLUDED"));});
 });

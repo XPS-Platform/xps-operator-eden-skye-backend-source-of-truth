@@ -12,6 +12,18 @@ const issue = (options = {}) => issueAdmission({
   tools: ['agent_brief', 'list_templates'], ...options,
 });
 
+test('acceptance mode is signed, short lived and requires knowledge scope',()=>{
+  const {ticket}=issue({acceptanceTest:'knowledge-v1',ttlSeconds:120,tools:['search_knowledge']});
+  assert.equal(verifyAdmission({ticket,publicKey,room:'private-room'}).acceptanceTest,'knowledge-v1');
+  assert.throws(()=>issue({acceptanceTest:'knowledge-v1',ttlSeconds:121,tools:['search_knowledge']}),/acceptance/);
+  assert.throws(()=>issue({acceptanceTest:'knowledge-v1',ttlSeconds:120,tools:['agent_brief']}),/acceptance/);
+  assert.throws(()=>issue({acceptanceTest:'arbitrary-prompt',ttlSeconds:120,tools:['search_knowledge']}));
+  const claims=verifyAdmission({ticket,publicKey,room:'private-room'});
+  const record={subject:claims.sub,room:claims.room,identity:claims.identity,expiresAt:claims.exp,accessToken:'test-token',tools:['search_knowledge'],acceptanceTest:'knowledge-v1'};
+  assert.equal(validateCallerAccess(claims,record).acceptanceTest,'knowledge-v1');
+  assert.throws(()=>validateCallerAccess(claims,{...record,acceptanceTest:undefined}),/does not match/);
+});
+
 test('valid signature binds subject, room, caller, and read scopes', () => {
   const { ticket } = issue();
   const result = verifyAdmission({ ticket, publicKey, room: 'private-room', identity: 'caller-123' });

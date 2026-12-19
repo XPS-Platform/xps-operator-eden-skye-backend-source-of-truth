@@ -36,8 +36,9 @@ async function livekitJwt({ apiKey, apiSecret, identity, name, ttl, video }) {
 }
 
 // Must match integrations/eden-livekit/src/admission.js claimsSchema exactly.
-export function issueTicket({ privateKey, subject, room, identity, tools, ttlSeconds = 600 }) {
-  if (ttlSeconds < 1 || ttlSeconds > MAX_TTL) throw new Error("Admission lifetime must be between 1 and 900 seconds");
+export function issueTicket({ privateKey, subject, room, identity, tools, ttlSeconds = 600, acceptanceTest }) {
+  if (!Number.isInteger(ttlSeconds) || ttlSeconds < 1 || ttlSeconds > MAX_TTL) throw new Error("Admission lifetime must be between 1 and 900 seconds");
+  if (acceptanceTest !== undefined && (acceptanceTest !== "knowledge-v1" || ttlSeconds > 120 || !tools.includes("search_knowledge"))) throw new Error("Invalid acceptance mode");
   const now = epoch();
   const claims = {
     iss: "xps-operator",
@@ -49,6 +50,7 @@ export function issueTicket({ privateKey, subject, room, identity, tools, ttlSec
     iat: now,
     exp: now + ttlSeconds,
     tools,
+    ...(acceptanceTest ? { acceptanceTest } : {}),
   };
   const key = createPrivateKey(privateKey);
   if (key.asymmetricKeyType !== "ed25519") throw new Error("An Ed25519 private key is required");
@@ -56,7 +58,7 @@ export function issueTicket({ privateKey, subject, room, identity, tools, ttlSec
   return { ticket: `${payload}.${sign(null, Buffer.from(payload), key).toString("base64url")}`, claims };
 }
 
-async function twirp({ url, apiKey, apiSecret, method, body, room }) {
+async function twirp({ url, apiKey, apiSecret, method, body, room, allowNotFound = false }) {
   let token;
   try { token = await livekitJwt({
     apiKey,
@@ -77,12 +79,16 @@ async function twirp({ url, apiKey, apiSecret, method, body, room }) {
     const code = error?.name === "TypeError" ? "transport-type-error" : error?.name === "TimeoutError" ? "transport-timeout" : "transport-error";
     throw new Error(`LiveKit ${method} ${code}`);
   }
+  if (allowNotFound && res.status === 404) {
+    const error = await res.json().catch(() => null);
+    if (error?.code === "not_found") return {};
+  }
   if (!res.ok) throw new Error(`LiveKit ${method} failed (${res.status})`);
   return res.json().catch(() => ({}));
 }
 
 // One call: room, explicit dispatch with the signed ticket, caller join token, stored grant.
-export async function admitEden({ base44, subject, displayName, tools }) {
+export async function admitEden({ base44, subject, displayName, tools, acceptanceTest }) {
   if (!(await isCurrentAdmin(base44, subject))) throw new Error("Live session access denied");
   const cfg = edenConfig();
   const missing = ["url", "apiKey", "apiSecret", "privateKey", "hostToken"].filter((key) => !cfg[key]);
@@ -90,7 +96,7 @@ export async function admitEden({ base44, subject, displayName, tools }) {
 
   const room = `${ROOM_PREFIX}${randomUUID()}`;
   const identity = `caller-${randomUUID()}`;
-  const ttl = 600;
+  const ttl = acceptanceTest === "knowledge-v1" ? 120 : 600;
   const { ticket, claims } = issueTicket({
     privateKey: cfg.privateKey,
     subject,
@@ -98,6 +104,7 @@ export async function admitEden({ base44, subject, displayName, tools }) {
     identity,
     tools,
     ttlSeconds: ttl,
+    acceptanceTest,
   });
   const accessToken = randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "");
 
@@ -112,6 +119,7 @@ export async function admitEden({ base44, subject, displayName, tools }) {
     tools,
     revoked: false,
     claimed_by: UNCLAIMED,
+    ...(acceptanceTest ? { acceptance_test: acceptanceTest } : {}),
   });
   if (!record?.id) throw new Error("Admission grant was not persisted");
 
@@ -141,14 +149,14 @@ export async function admitEden({ base44, subject, displayName, tools }) {
       video: {
         roomJoin: true,
         room,
-        canPublish: true,
+        canPublish: !acceptanceTest,
         canSubscribe: true,
         canPublishData: false,
         canUpdateOwnMetadata: false,
       },
     });
 
-    return { serverUrl: cfg.url, participantToken, room, participantIdentity: identity, expiresAt: claims.exp };
+    return { serverUrl: cfg.url, participantToken, room, participantIdentity: identity, expiresAt: claims.exp, acceptanceTest: acceptanceTest || null };
   } catch (error) {
     // Both cleanups are attempted, including after an uncertain CreateRoom response.
     const cleanup = await Promise.allSettled([
@@ -234,6 +242,7 @@ export async function resolveGrantRecord(base44, { jti, jobId }) {
     expiresAt: record.expires_at,
     accessToken: record.access_token,
     tools: record.tools ?? [],
+    ...(record.acceptance_test ? { acceptanceTest: record.acceptance_test } : {}),
   };
 }
 
@@ -245,4 +254,29 @@ export async function grantForToken(base44, token, tool) {
   if (!usableGrant(record) || !record.claimed_by || record.claimed_by === UNCLAIMED) return null;
   if (!Array.isArray(record.tools) || !record.tools.includes(tool)) return null;
   return await isCurrentAdmin(base44, record.subject) ? record : null;
+}
+
+// Cleanup remains authorized after expiry, revocation or role removal. It cannot lend read access.
+// The exact claiming job may revoke only its uniquely matched grant and delete its stored room.
+export async function releaseGrantRecord(base44, { jti, jobId }) {
+  if (typeof jobId !== "string" || !jobId || jobId.length > 120 || jobId === UNCLAIMED) return false;
+  const grants = base44.asServiceRole.entities.EdenGrant;
+  const record = await grantByTicket(base44, jti);
+  if (!record?.id || record.claimed_by !== jobId ||
+      !/^xps-eden-[0-9a-f-]{36}$/i.test(record.room || "")) return false;
+  if (record.revoked !== true) {
+    const changed = await grants.updateMany(
+      { id: record.id, jti, claimed_by: jobId, revoked: false },
+      { $set: { revoked: true, closed_at: new Date().toISOString() } },
+    );
+    if (changed?.success !== true || ![0, 1].includes(changed.updated) || changed.has_more !== false) {
+      throw new Error("Admission release could not be verified");
+    }
+  }
+  const closed = await grantByTicket(base44, jti);
+  if (closed?.id !== record.id || closed.claimed_by !== jobId || closed.revoked !== true || closed.room !== record.room) return false;
+  const cfg = edenConfig();
+  await twirp({ url: cfg.url, apiKey: cfg.apiKey, apiSecret: cfg.apiSecret,
+    method: "RoomService/DeleteRoom", body: { room: record.room }, room: record.room, allowNotFound: true });
+  return true;
 }

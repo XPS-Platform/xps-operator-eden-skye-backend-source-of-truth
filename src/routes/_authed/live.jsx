@@ -19,11 +19,11 @@ function LivePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const start = async () => {
+  const start = async (acceptanceTest) => {
     setBusy(true);
     setError("");
     try {
-      setSession(await admit({ data: {} }));
+      setSession(await admit({ data: acceptanceTest ? { acceptanceTest } : {} }));
     } catch (err) {
       setError(String(err?.message ?? err));
     } finally {
@@ -42,11 +42,14 @@ function LivePage() {
       {!session ? (
         <div className="panel p-6">
           <p className="text-sm text-muted-foreground">
-            Opening a session mints a signed admission ticket, creates the room and dispatches the worker.
+            Talk with Eden using your approved saved knowledge. The voice check asks a fixed document question with your microphone off, then ends automatically.
           </p>
           {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
-          <Button className="mt-4" onClick={start} disabled={busy}>
+          <Button className="mt-4" onClick={() => start()} disabled={busy}>
             {busy ? "Opening…" : "Open live session"}
+          </Button>
+          <Button className="mt-4 ml-3" variant="outline" onClick={() => start("knowledge-v1")} disabled={busy}>
+            Run knowledge voice check
           </Button>
         </div>
       ) : (
@@ -54,6 +57,7 @@ function LivePage() {
           <EdenRoom
             serverUrl={session.serverUrl}
             token={session.participantToken}
+            microphoneEnabled={!session.acceptanceTest}
             onLeave={() => setSession(null)}
           />
         </Suspense>

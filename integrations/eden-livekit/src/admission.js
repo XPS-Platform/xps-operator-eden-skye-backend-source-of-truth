@@ -14,6 +14,7 @@ const claimsSchema = z.object({
   iat: z.number().int().nonnegative(),
   exp: z.number().int().positive(),
   tools: z.array(z.enum(READ_TOOLS)).min(1).max(READ_TOOLS.length),
+  acceptanceTest: z.literal('knowledge-v1').optional(),
 }).strict();
 
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -24,19 +25,21 @@ function assertClaims(claims, now) {
       claims.exp - claims.iat > MAX_SESSION_SECONDS || new Set(claims.tools).size !== claims.tools.length) {
     throw new Error('Invalid or expired admission grant');
   }
+  if (claims.acceptanceTest && (claims.exp - claims.iat > 120 || !claims.tools.includes('search_knowledge'))) throw new Error('Invalid acceptance grant');
   if (claims.identity.startsWith('eden-') || claims.identity === 'tavus-avatar-agent') {
     throw new Error('Caller identity uses a reserved agent prefix');
   }
 }
 
 /** Host only: call after authenticating the caller and authorizing the read scopes. */
-export function issueAdmission({ privateKey, subject, room, identity, tools, ttlSeconds = 600, now = epoch() }) {
+export function issueAdmission({ privateKey, subject, room, identity, tools, ttlSeconds = 600, now = epoch(), acceptanceTest }) {
   if (!Number.isInteger(ttlSeconds) || ttlSeconds < 1 || ttlSeconds > MAX_SESSION_SECONDS) {
     throw new Error('Admission lifetime must be between 1 and 900 seconds');
   }
   const claims = claimsSchema.parse({
     iss: 'xps-operator', aud: 'eden-livekit', sub: subject, room, identity,
     jti: randomUUID(), iat: now, exp: now + ttlSeconds, tools,
+    ...(acceptanceTest ? { acceptanceTest } : {}),
   });
   assertClaims(claims, now);
   const key = createPrivateKey(privateKey);
@@ -74,11 +77,13 @@ export function validateCallerAccess(grant, record, now = epoch()) {
     expiresAt: z.number().int(),
     accessToken: z.string().min(1).max(16384).regex(/^[^\s]+$/),
     tools: z.array(z.enum(READ_TOOLS)).max(READ_TOOLS.length),
+    acceptanceTest: z.literal('knowledge-v1').optional(),
   }).strict().safeParse(record);
   if (!parsed.success) throw new Error('Caller access is unavailable');
   const access = parsed.data;
   if (grant.exp <= now || access.expiresAt <= now || access.expiresAt > grant.exp ||
       access.subject !== grant.sub || access.room !== grant.room || access.identity !== grant.identity ||
+      access.acceptanceTest !== grant.acceptanceTest ||
       access.tools.some((tool) => !grant.tools.includes(tool))) {
     throw new Error('Caller access does not match the signed grant');
   }

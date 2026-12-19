@@ -10,6 +10,7 @@ import { loadConfig, validatePal } from './config.js';
 import { verifyAdmission, validateCallerAccess } from './admission.js';
 import { createReadonlyClient, inputSchemas } from './readonly.js';
 import { assertPrivateRoom, manageSession } from './lifecycle.js';
+import { createKnowledgeAcceptance } from './knowledge-acceptance.js';
 
 loadEnv({ path: '.env.local', quiet: true });
 const settings = loadConfig();
@@ -27,23 +28,40 @@ export default defineAgent({
       room: ctx.job.room?.name || ctx.room.name,
     });
     const adapter = await import(pathToFileURL(settings.admissionModule).href);
-    if (typeof adapter.claimAdmission !== 'function' || typeof adapter.resolveCallerAccess !== 'function') {
-      throw new Error('Admission module must export claimAdmission and resolveCallerAccess');
+    if (typeof adapter.claimAdmission !== 'function' || typeof adapter.resolveCallerAccess !== 'function' || typeof adapter.releaseAdmission !== 'function') {
+      throw new Error('Admission module must export claimAdmission, resolveCallerAccess and releaseAdmission');
     }
     // Atomic host-side lease prevents the same signed dispatch from starting parallel callers.
     if (!await adapter.claimAdmission({ grant, jobId: ctx.job.id })) throw new Error('Admission is revoked or already claimed');
+    let releasePromise;
+    const release = () => {
+      releasePromise ??= adapter.releaseAdmission({ grant, jobId: ctx.job.id });
+      return releasePromise;
+    };
+    // Register cleanup before the first post-claim read, including failed preflight/startup.
+    ctx.addShutdownCallback(async () => {
+      try { await release(); }
+      catch { console.error(JSON.stringify({ event: 'eden_grant_release_failed', grant: grant.jti })); }
+    });
     const resolveCallerAccess = ({ signal }) => adapter.resolveCallerAccess({ grant, jobId: ctx.job.id, signal });
-    validateCallerAccess(grant, await resolveCallerAccess({ signal: AbortSignal.timeout(10000) }));
+    try { validateCallerAccess(grant, await resolveCallerAccess({ signal: AbortSignal.timeout(10000) })); }
+    catch {
+      try { await release(); } catch { console.error(JSON.stringify({ event: 'eden_grant_release_failed', grant: grant.jti })); }
+      throw new Error('Caller access is unavailable');
+    }
 
     const abort = new AbortController();
     let managed;
+    let acceptance;
     let joinTimer;
     const avatarIdentity = `eden-avatar-${grant.jti}`;
     const assertRoom = () => assertPrivateRoom(ctx.room, grant, avatarIdentity);
     const halt = (reason) => {
       abort.abort(new Error(reason));
       if (managed) void managed.stop(reason);
-      else ctx.shutdown(reason);
+      else void release().catch(() => {
+        console.error(JSON.stringify({ event: 'eden_grant_release_failed', grant: grant.jti }));
+      }).finally(() => ctx.shutdown(reason));
     };
     const onConnected = (participant) => {
       if (![grant.identity, avatarIdentity].includes(participant.identity)) halt('room-scope-changed');
@@ -58,6 +76,7 @@ export default defineAgent({
     ctx.addShutdownCallback(async () => {
       clearTimeout(joinTimer);
       abort.abort();
+      acceptance?.cancel();
       ctx.room.off(RoomEvent.ParticipantConnected, onConnected);
       ctx.room.off(RoomEvent.ParticipantDisconnected, onDisconnected);
       ctx.room.off(RoomEvent.Disconnected, onRoomDisconnected);
@@ -91,6 +110,7 @@ export default defineAgent({
           const started = Date.now();
           try {
             const result = await client.call(name, args);
+            if (name === 'search_knowledge') acceptance?.onKnowledgeResult(result);
             console.info(JSON.stringify({ event: 'eden_read_completed', grant: grant.jti, tool: name,
               duration_ms: Date.now() - started, status: result.status || 'ready',
               sources: result.passages?.map((item) => ({file_id:item.file_id,version_id:item.version_id,chunk_id:item.chunk_id,sha256:item.sha256})) || [] }));
@@ -114,6 +134,14 @@ export default defineAgent({
         }),
         turnHandling: { interruption: { resumeFalseInterruption: false } },
       });
+      if (grant.acceptanceTest === 'knowledge-v1') {
+        session.input.setAudioEnabled(false);
+        acceptance = createKnowledgeAcceptance({
+          session, eventTypes: voice.AgentSessionEventTypes,
+          playbackFinishedEvent: voice.AudioOutput.EVENT_PLAYBACK_FINISHED,
+          acceptanceTest: grant.acceptanceTest, timeoutMs: 75000,
+        });
+      }
       // The selected stock or custom echo PAL renders the single audio track; ambient aliases cannot override it.
       const avatar = new tavus.AvatarSession({
         faceId: settings.faceId, palId: settings.palId,
@@ -129,18 +157,28 @@ export default defineAgent({
           assertRoom();
           await session.start({
             agent: new voice.Agent({ instructions: voiceInstructions, tools }), room: ctx.room,
-            inputOptions: { participantIdentity: grant.identity, videoEnabled: false, textEnabled: false, closeOnDisconnect: true },
+            inputOptions: { participantIdentity: grant.identity, audioEnabled: !grant.acceptanceTest, videoEnabled: false, textEnabled: false, closeOnDisconnect: true },
             outputOptions: { audioEnabled: false, transcriptionEnabled: false }, record: false,
           });
         },
         onStopping: () => abort.abort(),
-        onStopped: (reason, cleanupFailures) => {
+        onStopped: async (reason, cleanupFailures) => {
           if (cleanupFailures) console.error('Rejected or timed-out provider close calls:', cleanupFailures);
+          let grantReleased = false;
+          try { grantReleased = await release(); } catch { /* logged below; access stays fail closed */ }
+          console.info(JSON.stringify({ event: 'eden_session_stopped', grant: grant.jti, reason, cleanupFailures, grantReleased }));
           ctx.shutdown(reason);
         },
       });
+      if (acceptance) void acceptance.result.then(() => managed.stop('knowledge-check-complete')).catch(() => {});
       await managed.ready;
       assertRoom();
+      if (acceptance) {
+        acceptance.kickoff({ audioOutput: session.output.audio });
+        const receipt = await acceptance.result;
+        console.info(JSON.stringify({ event: 'eden_knowledge_acceptance', grant: grant.jti, ...receipt }));
+        await managed.stop('knowledge-check-complete');
+      }
     } catch {
       halt('session-start-failed');
       if (managed) await managed.stop('session-start-failed');

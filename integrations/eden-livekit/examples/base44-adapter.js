@@ -40,3 +40,10 @@ export async function resolveCallerAccess({ grant, jobId, signal }) {
   if (!body) throw new Error('Grant is revoked or expired');
   return body;
 }
+
+/** The same claiming job can revoke its grant and remove its room after teardown. */
+export async function releaseAdmission({ grant, jobId }) {
+  const body = await post('/api/public-routes/eden-release', { jti: grant.jti, jobId }, AbortSignal.timeout(4500));
+  if (body?.released !== true) throw new Error('Admission release was not confirmed');
+  return true;
+}

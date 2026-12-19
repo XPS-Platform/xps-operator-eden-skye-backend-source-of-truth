@@ -40,6 +40,16 @@
     "revoked": {
       "type": "boolean",
       "default": false
+    },
+    "acceptance_test": {
+      "type": "string",
+      "enum": [
+        "knowledge-v1"
+      ]
+    },
+    "closed_at": {
+      "type": "string",
+      "format": "date-time"
     }
   },
   "required": [

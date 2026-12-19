@@ -14,7 +14,7 @@ const matches = (row, query) => Object.entries(query).every(([k,v]) =>
 
 async function harness(options = {}) {
   const rows = structuredClone(options.rows ?? [grant()]);
-  const calls = [], revokes = [], requests = [];
+  const calls = [], revokes = [], requests = [], requestDetails = [];
   const entity = {
     async filter(q, {limit = 100} = {}) {
       const found = rows.filter(r=>matches(r,q));
@@ -52,8 +52,9 @@ async function harness(options = {}) {
     }}},
     fetch:async(url,init)=>{
       const method=new URL(url).pathname.split("livekit.")[1]; requests.push(method);
+      requestDetails.push({method,body:JSON.parse(init.body)});
       assert.equal(init.redirect,"manual"); assert.ok(init.signal);
-      return method===options.failMethod ? new Response("BODY_MUST_NOT_ESCAPE",{status:500}):Response.json({});
+      return method===options.failMethod ? options.structuredNotFound ? Response.json({code:'not_found',msg:'synthetic room missing'},{status:404}) : new Response("BODY_MUST_NOT_ESCAPE",{status:options.failStatus || 500}):Response.json({});
     },
   });
   const runtime=new vm.SyntheticModule(["secrets"],function(){this.setExport("secrets",{get:n=>values[n]});},{context});
@@ -63,7 +64,7 @@ async function harness(options = {}) {
   const module=new vm.SourceTextModule(source,{context});
   await module.link(name=>{if(name==="base44:runtime")return runtime;if(name==="node:crypto")return cryptoModule;throw new Error(name);});
   await module.evaluate();
-  return {host:module.namespace,base44,rows,calls,revokes,requests};
+  return {host:module.namespace,base44,rows,calls,revokes,requests,requestDetails};
 }
 const admit=h=>h.host.admitEden({base44:h.base44,subject:"test-admin",displayName:"Test",tools:["agent_brief"]});
 
@@ -136,4 +137,55 @@ test("current nonadmin, deleted or unavailable users cannot claim, resolve, read
     await assert.rejects(admit(h),/access denied/);
     assert.equal(h.requests.length,0);
   }
+});
+
+const releaseRoom = 'xps-eden-00000000-1111-4222-8333-444444444444';
+test('only exact claimed job can release; revoked/expired/demoted cleanup remains possible',async()=>{
+  for(const patch of [{},{revoked:true},{expires_at:NOW-1}]) {
+    const h=await harness({role:'user',rows:[grant({room:releaseRoom,claimed_by:'job-A',...patch})]});
+    assert.equal(await h.host.releaseGrantRecord(h.base44,{jti:'ticket-1',jobId:'job-B'}),false);
+    assert.equal(h.requests.length,0);
+    assert.equal(await h.host.releaseGrantRecord(h.base44,{jti:'ticket-1',jobId:'job-A'}),true);
+    assert.equal(h.rows[0].revoked,true);
+    assert.equal(await h.host.resolveGrantRecord(h.base44,{jti:'ticket-1',jobId:'job-A'}),null);
+    assert.deepEqual(h.requestDetails[0],{method:'RoomService/DeleteRoom',body:{room:releaseRoom}});
+    assert.equal(await h.host.releaseGrantRecord(h.base44,{jti:'ticket-1',jobId:'job-A'}),true);
+  }
+});
+
+test('ambiguous, unclaimed, malformed and changed release targets fail closed',async()=>{
+  const row=grant({room:releaseRoom,claimed_by:'job-A'});
+  for(const rows of [[row,{...row,id:'other'}],[{...row,claimed_by:'unclaimed'}],[{...row,room:'different-room'}]]) {
+    const h=await harness({rows});
+    assert.equal(await h.host.releaseGrantRecord(h.base44,{jti:'ticket-1',jobId:'job-A'}),false);
+    assert.equal(h.requests.length,0);
+  }
+  const h=await harness({rows:[row],afterCas:rs=>{rs[0].room='xps-eden-aaaaaaaa-1111-4222-8333-444444444444';}});
+  assert.equal(await h.host.releaseGrantRecord(h.base44,{jti:'ticket-1',jobId:'job-A'}),false);
+  assert.equal(h.requests.length,0);
+});
+
+test('recognized room not_found is idempotent but generic404 and failures remain visible',async()=>{
+  for(const options of[{failStatus:404,structuredNotFound:true},{failStatus:404},{failStatus:500}]) {
+    const h=await harness({rows:[grant({room:releaseRoom,claimed_by:'job-A'})],failMethod:'RoomService/DeleteRoom',...options});
+    const release=h.host.releaseGrantRecord(h.base44,{jti:'ticket-1',jobId:'job-A'});
+    if(options.structuredNotFound) assert.equal(await release,true); else await assert.rejects(release,/DeleteRoom.*(?:404|500)/);
+    assert.equal(h.rows[0].revoked,true);
+  }
+});
+
+test('acceptance admission is signed, brief and cannot publish microphone or data',async()=>{
+  const h=await harness({rows:[]});
+  const result=await h.host.admitEden({base44:h.base44,subject:'test-admin',displayName:'Test',tools:['agent_brief','search_knowledge'],acceptanceTest:'knowledge-v1'});
+  assert.equal(result.acceptanceTest,'knowledge-v1');
+  assert.equal(result.expiresAt,NOW+120);
+  const dispatch=h.requestDetails.find(x=>x.method==='AgentDispatchService/CreateDispatch');
+  const ticket=JSON.parse(dispatch.body.metadata).admissionTicket;
+  const claims=JSON.parse(Buffer.from(ticket.split('.')[1],'base64url'));
+  assert.equal(claims.acceptanceTest,'knowledge-v1');
+  const caller=JSON.parse(Buffer.from(result.participantToken.split('.')[1],'base64url'));
+  assert.equal(caller.video.canPublish,false);assert.equal(caller.video.canPublishData,false);
+  const bad=await harness({rows:[]});
+  await assert.rejects(bad.host.admitEden({base44:bad.base44,subject:'test-admin',displayName:'Test',tools:['agent_brief'],acceptanceTest:'knowledge-v1'}),/Invalid acceptance mode/);
+  assert.equal(bad.rows.length,0);
 });

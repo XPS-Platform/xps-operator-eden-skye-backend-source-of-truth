@@ -25,10 +25,12 @@ export function manageSession({ avatar, session, startSession, room, maxDuration
     controller.abort(new Error(reason));
     onStopping(reason);
     clearTimeout(timer);
-    stopPromise = closeResources().then((results) => {
-      onStopped(reason, results.filter((result) => result.status === 'rejected').length);
-      finished(reason);
+    stopPromise = closeResources().then(async (results) => {
+      try { await boundedClose(() => onStopped(reason, results.filter((result) => result.status === 'rejected').length)); }
+      finally { finished(reason); }
     });
+    // A failed cleanup callback must not create an unhandled rejection in event handlers.
+    stopPromise.catch(() => {});
     return stopPromise;
   };
   const timer = setTimeout(() => { void stop('session-deadline'); }, remainingMs);

@@ -65,3 +65,21 @@ test('an admission that expired during preflight cannot start media despite rema
   }), /deadline has elapsed/);
   assert.deepEqual(fixture.calls, []);
 });
+
+test('done waits for asynchronous grant release after both provider closes',async()=>{
+  const fixture=fixtures();
+  let released;
+  const managed=manageSession({...fixture,room:{},maxDurationMs:1000,startSession:async()=>{},
+    onStopped:async()=>{fixture.calls.push('release-start');await new Promise(resolve=>{released=resolve;});fixture.calls.push('release-done');}});
+  await managed.ready;
+  let done=false;
+  managed.done.then(()=>{done=true;});
+  const stopped=managed.stop('test-complete');
+  await new Promise(resolve=>setTimeout(resolve,5));
+  assert.equal(done,false);
+  assert.ok(fixture.calls.indexOf('session-close')<fixture.calls.indexOf('release-start'));
+  assert.ok(fixture.calls.indexOf('avatar-close')<fixture.calls.indexOf('release-start'));
+  released();await stopped;
+  assert.equal(await managed.done,'test-complete');
+  assert.equal(fixture.calls.at(-1),'release-done');
+});

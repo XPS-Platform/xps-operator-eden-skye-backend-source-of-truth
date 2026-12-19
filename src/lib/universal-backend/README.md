@@ -5,6 +5,9 @@ private branch only. It reuses the existing Prompt Transformer compiler and the
 existing ledger vocabulary (job, lease, effect key, receipt) but does not import
 the legacy hosted ledger and does not replace it.
 
+Operating procedure: [`SOP.md`](./SOP.md) — versioned, written against a named revision,
+covering routine recovery, stop and reopen conditions, and rollback.
+
 ## What is here
 
 | Boundary | File | Guarantee it demonstrates |

@@ -4,6 +4,7 @@ import { createPrivateKey, randomUUID, sign } from "node:crypto";
 const ROOM_PREFIX = "xps-eden-";
 const AGENT_NAME = "eden-livekit-readonly";
 const MAX_TTL = 900;
+const UNCLAIMED = "unclaimed";
 
 const b64url = (input) => Buffer.from(input).toString("base64url");
 const epoch = () => Math.floor(Date.now() / 1000);
@@ -68,15 +69,17 @@ async function twirp({ url, apiKey, apiSecret, method, body, room }) {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10_000),
+    redirect: "error",
   });
-  if (!res.ok) throw new Error(`LiveKit ${method} ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  if (!res.ok) throw new Error(`LiveKit ${method} failed (${res.status})`);
   return res.json().catch(() => ({}));
 }
 
 // One call: room, explicit dispatch with the signed ticket, caller join token, stored grant.
 export async function admitEden({ base44, subject, displayName, tools }) {
   const cfg = edenConfig();
-  const missing = ["url", "apiKey", "apiSecret", "privateKey"].filter((key) => !cfg[key]);
+  const missing = ["url", "apiKey", "apiSecret", "privateKey", "hostToken"].filter((key) => !cfg[key]);
   if (missing.length) throw new Error(`Live session is not configured: ${missing.join(", ")}`);
 
   const room = `${ROOM_PREFIX}${randomUUID()}`;
@@ -92,7 +95,8 @@ export async function admitEden({ base44, subject, displayName, tools }) {
   });
   const accessToken = randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "");
 
-  await base44.asServiceRole.entities.EdenGrant.create({
+  const grants = base44.asServiceRole.entities.EdenGrant;
+  const record = await grants.create({
     jti: claims.jti,
     subject,
     room,
@@ -101,7 +105,9 @@ export async function admitEden({ base44, subject, displayName, tools }) {
     access_token: accessToken,
     tools,
     revoked: false,
+    claimed_by: UNCLAIMED,
   });
+  if (!record?.id) throw new Error("Admission grant was not persisted");
 
   try {
     await twirp({
@@ -120,28 +126,41 @@ export async function admitEden({ base44, subject, displayName, tools }) {
       body: { room, agent_name: AGENT_NAME, metadata: JSON.stringify({ admissionTicket: ticket }) },
       room,
     });
+    const participantToken = await livekitJwt({
+      apiKey: cfg.apiKey,
+      apiSecret: cfg.apiSecret,
+      identity,
+      name: displayName,
+      ttl: 60,
+      video: {
+        roomJoin: true,
+        room,
+        canPublish: true,
+        canSubscribe: true,
+        canPublishData: false,
+        canUpdateOwnMetadata: false,
+      },
+    });
+
+    return { serverUrl: cfg.url, participantToken, room, participantIdentity: identity, expiresAt: claims.exp };
   } catch (error) {
-    await base44.asServiceRole.entities.EdenGrant.update(claims.jti, { revoked: true }).catch(() => null);
+    // Both cleanups are attempted, including after an uncertain CreateRoom response.
+    const cleanup = await Promise.allSettled([
+      grants.update(record.id, { revoked: true }),
+      twirp({
+        url: cfg.url,
+        apiKey: cfg.apiKey,
+        apiSecret: cfg.apiSecret,
+        method: "RoomService/DeleteRoom",
+        body: { room },
+        room,
+      }),
+    ]);
+    if (cleanup.some((result) => result.status === "rejected")) {
+      throw new Error("Live session could not start; cleanup needs administrator review");
+    }
     throw error;
   }
-
-  const participantToken = await livekitJwt({
-    apiKey: cfg.apiKey,
-    apiSecret: cfg.apiSecret,
-    identity,
-    name: displayName,
-    ttl: 60,
-    video: {
-      roomJoin: true,
-      room,
-      canPublish: true,
-      canSubscribe: true,
-      canPublishData: false,
-      canUpdateOwnMetadata: false,
-    },
-  });
-
-  return { serverUrl: cfg.url, participantToken, room, participantIdentity: identity, expiresAt: claims.exp };
 }
 
 // Shared-secret gate for the two worker-facing routes. Not a browser session.
@@ -155,24 +174,43 @@ export function assertHostToken(request) {
   return diff === 0;
 }
 
-// Atomically allow the first job id only; a retry from the same job is idempotent.
+// Ticket jti is a field, not the Base44 entity id. Ambiguous matches fail closed.
+async function grantByTicket(base44, jti) {
+  if (typeof jti !== "string" || !jti || jti.length > 60) return null;
+  const page = await base44.asServiceRole.entities.EdenGrant.filter({ jti }, { limit: 2 });
+  return page.items?.length === 1 && !page.has_more ? page.items[0] : null;
+}
+
+function usableGrant(record) {
+  return Boolean(record?.id && !record.revoked &&
+    Number.isFinite(record.expires_at) && record.expires_at > epoch());
+}
+
+// One scalar entity id makes updateMany recheck the conditions at write time.
+// A retry by the winning LiveKit job remains idempotent.
 export async function claimGrantRecord(base44, { jti, jobId }) {
-  if (!jti || !jobId) throw new Error("jti and jobId are required");
-  const record = await base44.asServiceRole.entities.EdenGrant.get(jti).catch(() => null);
-  if (!record || record.revoked) return false;
-  if (record.expires_at * 1000 <= Date.now()) return false;
-  if (record.claimed_by && record.claimed_by !== jobId) return false;
+  if (typeof jobId !== "string" || !jobId || jobId.length > 120 || jobId === UNCLAIMED) return false;
+  const grants = base44.asServiceRole.entities.EdenGrant;
+  const record = await grantByTicket(base44, jti);
+  if (!usableGrant(record)) return false;
   if (record.claimed_by === jobId) return true;
-  await base44.asServiceRole.entities.EdenGrant.update(jti, { claimed_by: jobId });
-  return true;
+  if (record.claimed_by !== UNCLAIMED) return false;
+  const result = await grants.updateMany(
+    { id: record.id, jti, claimed_by: UNCLAIMED, revoked: false, expires_at: { $gt: epoch() } },
+    { $set: { claimed_by: jobId } },
+  );
+  if (!result?.success || ![0, 1].includes(result.updated) || result.has_more) {
+    throw new Error("Admission claim could not be verified");
+  }
+  const claimed = await grantByTicket(base44, jti);
+  return usableGrant(claimed) && claimed.id === record.id && claimed.claimed_by === jobId;
 }
 
 // The record the worker's adapter turns into caller access on every tool call.
 export async function resolveGrantRecord(base44, { jti, jobId }) {
-  const record = await base44.asServiceRole.entities.EdenGrant.get(jti).catch(() => null);
-  if (!record || record.revoked) return null;
-  if (record.expires_at * 1000 <= Date.now()) return null;
-  if (record.claimed_by !== jobId) return null;
+  if (typeof jobId !== "string" || !jobId || jobId.length > 120 || jobId === UNCLAIMED) return null;
+  const record = await grantByTicket(base44, jti);
+  if (!usableGrant(record) || record.claimed_by !== jobId) return null;
   return {
     subject: record.subject,
     room: record.room,
@@ -185,13 +223,10 @@ export async function resolveGrantRecord(base44, { jti, jobId }) {
 
 // Resolve the opaque read token the worker presents on a read route.
 export async function grantForToken(base44, token, tool) {
-  if (!token || token.length < 32 || token.length > 200) return null;
-  const page = await base44.asServiceRole.entities.EdenGrant
-    .filter({ access_token: token }, { limit: 1 })
-    .catch(() => ({ items: [] }));
-  const record = page.items?.[0] ?? null;
-  if (!record || record.revoked) return null;
-  if (record.expires_at * 1000 <= Date.now()) return null;
+  if (typeof token !== "string" || token.length < 32 || token.length > 200) return null;
+  const page = await base44.asServiceRole.entities.EdenGrant.filter({ access_token: token }, { limit: 2 });
+  const record = page.items?.length === 1 && !page.has_more ? page.items[0] : null;
+  if (!usableGrant(record) || !record.claimed_by || record.claimed_by === UNCLAIMED) return null;
   if (!Array.isArray(record.tools) || !record.tools.includes(tool)) return null;
   return record;
 }

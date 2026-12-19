@@ -1,0 +1,87 @@
+{
+  "name": "ThinkTankMember",
+  "type": "object",
+  "description": "One member of the think tank: who they are, what they own, and the ten-skill kit they carry.",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string",
+      "description": "Stable handle, e.g. scout"
+    },
+    "role": {
+      "type": "string",
+      "description": "One-line job"
+    },
+    "mission": {
+      "type": "string",
+      "description": "What this member is accountable for each run"
+    },
+    "lead_skills": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The three skills this member leads on"
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The ten-skill kit"
+    },
+    "reports_to": {
+      "type": "string",
+      "description": "Slug of who they hand results to"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "idle",
+        "working",
+        "paused"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "yellow"
+      ],
+      "default": "idle"
+    },
+    "last_active": {
+      "type": "string"
+    },
+    "order": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "name",
+    "slug"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

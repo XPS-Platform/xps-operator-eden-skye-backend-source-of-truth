@@ -1,0 +1,91 @@
+{
+  "name": "ThinkTankRun",
+  "type": "object",
+  "description": "One think-tank run: which slice of the seed list it scanned, what it found, and whether it finished.",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "running",
+        "done",
+        "partial",
+        "failed"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "yellow",
+        "red"
+      ],
+      "default": "running"
+    },
+    "trigger": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "scheduled"
+      ],
+      "enumColors": [
+        "gray",
+        "purple"
+      ],
+      "default": "manual"
+    },
+    "cursor_start": {
+      "type": "number",
+      "description": "Where in the rotation this run began"
+    },
+    "queries": {
+      "type": "number",
+      "description": "Searches attempted"
+    },
+    "queries_ok": {
+      "type": "number",
+      "description": "Searches that returned"
+    },
+    "businesses_found": {
+      "type": "number"
+    },
+    "avg_rating": {
+      "type": "number"
+    },
+    "review_total": {
+      "type": "number"
+    },
+    "cities": {
+      "type": "string",
+      "description": "Cities covered, comma separated"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string"
+    },
+    "finished_at": {
+      "type": "string"
+    }
+  },
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

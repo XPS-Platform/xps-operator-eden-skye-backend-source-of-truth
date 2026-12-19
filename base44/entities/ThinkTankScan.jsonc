@@ -1,0 +1,87 @@
+{
+  "name": "ThinkTankScan",
+  "type": "object",
+  "description": "One city-by-query reading from Google Places: how many businesses show on page one, how well reviewed, who they are. Observed data, not search volume.",
+  "properties": {
+    "run_id": {
+      "type": "string"
+    },
+    "query_key": {
+      "type": "string"
+    },
+    "query_term": {
+      "type": "string"
+    },
+    "sector": {
+      "type": "string"
+    },
+    "city": {
+      "type": "string"
+    },
+    "state": {
+      "type": "string"
+    },
+    "region": {
+      "type": "string",
+      "enum": [
+        "florida",
+        "national"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue"
+      ],
+      "default": "florida"
+    },
+    "business_count": {
+      "type": "number",
+      "description": "Businesses returned, capped at the 20 on page one"
+    },
+    "avg_rating": {
+      "type": "number"
+    },
+    "review_total": {
+      "type": "number"
+    },
+    "with_website": {
+      "type": "number"
+    },
+    "top_businesses": {
+      "type": "string",
+      "description": "Top five by review count, name and review count"
+    },
+    "source": {
+      "type": "string",
+      "default": "google_places"
+    },
+    "scanned_at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "city",
+    "query_key"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

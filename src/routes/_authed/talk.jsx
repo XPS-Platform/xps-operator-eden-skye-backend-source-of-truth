@@ -23,6 +23,7 @@ function TalkPage() {
   const [adjustingMic, setAdjustingMic] = useState(false);
   const savedLevels = useRef({ A: 100, B: 75 });
   const [bank, setBank] = useState("A");
+  const [mix, setMix] = useState({ warmth: 1, brevity: 1, space: 1 });
   function applyOutput(value, silence) {
     outputLevel.current = silence ? 0 : value / 100;
     for (const track of audioTracks.current) track.setVolume(outputLevel.current);
@@ -87,7 +88,7 @@ function TalkPage() {
     });
     nextRoom.on(RoomEvent.Disconnected, clear);
     try {
-      const ticket = await admit();
+      const ticket = await admit({ data: mix });
       if (!mounted.current || room.current !== nextRoom) { await nextRoom.disconnect(); return; }
       await nextRoom.connect(ticket.serverUrl, ticket.participantToken);
       if (!mounted.current || room.current !== nextRoom) { await nextRoom.disconnect(); return; }
@@ -143,7 +144,21 @@ function TalkPage() {
           <button type="button" aria-pressed={micMuted} className="rounded-lg border px-4 py-2 disabled:opacity-50"
             disabled={adjustingMic || (call !== "connected" && call !== "mic-error")} onClick={() => void toggleMic()}>{micMuted ? "Unmute microphone" : "Mute microphone"}</button>
         </div>
-        <p className="text-xs text-muted-foreground">Changing Eden’s model voice or conversational instructions requires a new call. No pause or interruption sensitivity slider is active for GPT-Live.</p>
+        <div className="space-y-3 border-t pt-4">
+          <div><h3 className="font-semibold">Conversation feel</h3>
+            <p className="text-sm text-muted-foreground">Applies on your next call. These are speaking preferences, not millisecond timing controls.</p></div>
+          {[
+            ["warmth", "Warmth", ["Composed", "Friendly", "Expressive"]],
+            ["brevity", "Brevity", ["More detail", "Balanced", "Brief"]],
+            ["space", "Space to think", ["Brisk", "Natural", "More room"]],
+          ].map(([key, title, captions]) => <div key={key}>
+            <label htmlFor={key} className="flex justify-between text-sm font-medium">{title}<span>{captions[mix[key]]}</span></label>
+            <input id={key} aria-valuetext={captions[mix[key]]} className="h-7 w-full accent-primary" type="range" min="0" max="2"
+              value={mix[key]} onChange={(event) => setMix({ ...mix, [key]: Number(event.currentTarget.value) })} />
+          </div>)}
+          <button type="button" className="rounded-lg border px-4 py-2" onClick={() => setMix({ warmth: 1, brevity: 1, space: 1 })}>Reset conversation feel</button>
+        </div>
+        <p className="text-xs text-muted-foreground">GPT-Live decides when a turn ends and when it stops speaking.</p>
       </section>
     </section>
   );

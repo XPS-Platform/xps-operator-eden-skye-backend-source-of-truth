@@ -10,6 +10,10 @@ This is the operating procedure for the 00–07 reference loop and the governanc
 cycle in this directory. It describes what the code **actually does today**, with
 the evidence that shows it. It is not a description of a running service.
 
+Costs are not claimed in this SOP. Per-receipt figures, estimates and ceilings are
+recorded separately in [`COST-REGISTER.md`](./COST-REGISTER.md), which is not a project
+total.
+
 > **There is no 24/7 operation to describe.** No scheduler, worker, route or hosted
 > store is bound to this code. Unattended behaviour is proven only inside the local
 > fixture. A claim of continuous operation waits for a live isolated run, which has

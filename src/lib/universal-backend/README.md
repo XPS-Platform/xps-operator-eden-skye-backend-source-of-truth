@@ -8,6 +8,9 @@ the legacy hosted ledger and does not replace it.
 Operating procedure: [`SOP.md`](./SOP.md) — versioned, written against a named revision,
 covering routine recovery, stop and reopen conditions, and rollback.
 
+Costs: [`COST-REGISTER.md`](./COST-REGISTER.md) — versioned, one row per deduplicated
+provider receipt, credits / USD / compute kept apart, and explicitly not a project total.
+
 ## What is here
 
 | Boundary | File | Guarantee it demonstrates |

@@ -11,6 +11,7 @@ import { verifyAdmission, validateCallerAccess } from './admission.js';
 import { createReadonlyClient, inputSchemas } from './readonly.js';
 import { assertPrivateRoom, manageSession } from './lifecycle.js';
 import { createKnowledgeAcceptance } from './knowledge-acceptance.js';
+import { awaitAcceptedSilence } from './acceptance-silence.js';
 
 loadEnv({ path: '.env.local', quiet: true });
 const settings = loadConfig();
@@ -174,7 +175,20 @@ export default defineAgent({
       await managed.ready;
       assertRoom();
       if (acceptance) {
-        acceptance.kickoff({ audioOutput: session.output.audio });
+        let silenceReady = false;
+        try {
+          const live = session.currentAgent.duplexSession;
+          if (!(live instanceof openai.realtime.GPTLiveSession)) throw new Error('Unexpected voice session');
+          const readiness = await awaitAcceptedSilence(live, { timeoutMs: 10000, signal: abort.signal });
+          abort.signal.throwIfAborted();
+          assertRoom();
+          console.info(JSON.stringify({ event: 'eden_acceptance_silence_ready', grant: grant.jti, ...readiness }));
+          silenceReady = true;
+        } catch {
+          console.warn(JSON.stringify({ event: 'eden_acceptance_silence_failed', grant: grant.jti }));
+          acceptance.cancel();
+        }
+        if (silenceReady) acceptance.kickoff({ audioOutput: session.output.audio });
         const receipt = await acceptance.result;
         console.info(JSON.stringify({ event: 'eden_knowledge_acceptance', grant: grant.jti, ...receipt }));
         await managed.stop('knowledge-check-complete');

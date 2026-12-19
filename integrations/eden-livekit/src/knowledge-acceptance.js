@@ -105,6 +105,7 @@ export function createKnowledgeAcceptance({
   let observerErrors = 0;
   let retrievalCallbacks = 0;
   let toolFailures = 0;
+  let speechFailureCode = null;
   let playbackEvents = 0;
   let transcriptCharacters = 0;
   let terminalReceipt;
@@ -188,6 +189,7 @@ export function createKnowledgeAcceptance({
       assistant_text_characters: current.text.length,
       retrieval_callback_count: retrievalCallbacks,
       failed_tool_count: toolFailures,
+      speech_failure_code: speechFailureCode,
       observer_error_count: observerErrors,
     };
   }
@@ -285,8 +287,20 @@ export function createKnowledgeAcceptance({
     try {
       if (!record.handle.done()) return;
       record.done = true;
-      record.successful = !record.handle.interrupted && record.handle.exception() === undefined;
-      if (!record.successful) { settle('failed', 'speech_failed'); return; }
+      const failure = record.handle.exception();
+      record.successful = !record.handle.interrupted && failure === undefined;
+      if (!record.successful) {
+        const failureCodes = new Map([
+          ['the model did not start speaking when asked', 'no_speech_after_10s'],
+          ['the session reconnected before the model replied', 'reconnected_before_reply'],
+          ['a newer ask superseded this one', 'reply_superseded'],
+          ['the session closed before the model replied', 'closed_before_reply'],
+          ['the session is closed', 'session_closed'],
+          ['the reply was aborted', 'reply_aborted'],
+        ]);
+        speechFailureCode = record.handle.interrupted ? 'speech_interrupted' : failureCodes.get(failure?.message) || 'other_sdk_error';
+        settle('failed', 'speech_failed'); return;
+      }
       const items = record.handle.chatItems;
       if (!Array.isArray(items) || items.length > 128) { settle('failed', 'speech_evidence_invalid'); return; }
       if (record.successful) for (const item of items) if (item?.type === 'message' && item.role === 'assistant' && identifier.test(item.id ?? '')) completedMessageIds.add(item.id);

@@ -327,3 +327,22 @@ test('negated or swapped source claims cannot support a fabricated correct-sound
     assert.deepEqual((await timedOut(h)).checks.supported_facts, []);
   });
 });
+
+for (const [message, expected] of [
+  ['the model did not start speaking when asked', 'no_speech_after_10s'],
+  ['the session reconnected before the model replied', 'reconnected_before_reply'],
+  ['a newer ask superseded this one', 'reply_superseded'],
+  ['the session closed before the model replied', 'closed_before_reply'],
+  ['the session is closed', 'session_closed'],
+  ['the reply was aborted', 'reply_aborted'],
+  ['PRIVATE-UNKNOWN-PROVIDER-DETAIL', 'other_sdk_error'],
+]) {
+  test(`speech failure maps to safe code ${expected}`, async () => {
+    const h = setup(); h.tracker.kickoff();
+    h.initial.finish([], { failure: new Error(message) });
+    const receipt = await h.tracker.result;
+    assert.equal(receipt.status, 'failed');
+    assert.equal(receipt.speech_failure_code, expected);
+    assert.equal(JSON.stringify(receipt).includes(message), false);
+  });
+}

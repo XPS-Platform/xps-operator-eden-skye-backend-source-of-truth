@@ -49,7 +49,7 @@ function NetworkPage() {
       {modulesLoading ? (
         <div className="panel h-64 animate-pulse bg-card/60" />
       ) : (
-        <Panel title={`Curriculum — ${(modules ?? []).length} modules, one a day`}>
+        <Panel title={`Curriculum — ${(modules ?? []).length} modules, two a day (6am and 8pm)`}>
           <TrainingTrack modules={modules ?? []} />
         </Panel>
       )}

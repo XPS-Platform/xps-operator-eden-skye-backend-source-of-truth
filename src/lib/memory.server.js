@@ -157,15 +157,22 @@ export async function loadMemoryPack(db) {
     }
   }
 
-  // One module a day, absorbed passively: no session needed, nothing to ask her.
+  // Two sessions a day, absorbed passively: the morning module before noon, the
+  // evening one after it. No scheduler and no prompt — the clock picks the slot,
+  // so a 6am call and an 8pm call never land on the same lesson.
   const modules = modulePage.items ?? [];
   let training = null;
   if (modules.length) {
-    const dayIndex = Math.floor(Date.now() / 86400000);
-    training = modules[dayIndex % modules.length];
+    const now = new Date();
+    const easternHour = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" })).getHours();
+    const evening = easternHour >= 12;
+    const slot = Math.floor(now.getTime() / 86400000) * 2 + (evening ? 1 : 0);
+    training = modules[slot % modules.length];
     lines.push(
       "",
-      "TODAY'S TRAINING — you are absorbing this today; let it shape how you work",
+      evening
+        ? "TONIGHT'S TRAINING — the 8pm session; let it shape how you work tomorrow"
+        : "THIS MORNING'S TRAINING — the 6am session; let it shape today",
       `- ${training.title} (${String(training.track || "").replace(/_/g, " ")}) — from ${training.source || "the standard"}`,
       `  the standard: ${training.standard}`,
     );

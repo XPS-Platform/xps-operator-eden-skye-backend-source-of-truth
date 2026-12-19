@@ -52,7 +52,7 @@ async function harness(options = {}) {
     }}},
     fetch:async(url,init)=>{
       const method=new URL(url).pathname.split("livekit.")[1]; requests.push(method);
-      assert.equal(init.redirect,"error"); assert.ok(init.signal);
+      assert.equal(init.redirect,"manual"); assert.ok(init.signal);
       return method===options.failMethod ? new Response("BODY_MUST_NOT_ESCAPE",{status:500}):Response.json({});
     },
   });

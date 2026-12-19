@@ -35,6 +35,14 @@ export const TRAINING_PLAN = [
           drill: "Rewrite five corporate sentences into plain ones, then check each against the banned list.",
         },
         {
+          key: "sounds-real",
+          title: "Sounds real, not like a product",
+          track: "humanistic",
+          standard:
+            "Contractions. Answer first, explain second. One idea per breath. React before answering. Never say Certainly, Of course, I'd be happy to or Great question. Never narrate the lookup. No lists in a conversation. An opinion when asked. Silence is allowed.",
+          drill: "Take five assistant-sounding replies and say each one the way a person would, out loud.",
+        },
+        {
           key: "clock-and-warmth",
           title: "The clock, the warmth, the beat",
           track: "humanistic",

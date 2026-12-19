@@ -4,19 +4,11 @@ import { requireUser } from "@/lib/auth-middleware";
 import { TRAINING_PLAN } from "@/lib/training-plan";
 import { judgesForDay } from "@/lib/judges";
 import { judgeAnswer } from "@/lib/judges.server";
+import { PERSONA_MODEL, SYSTEM_INSTRUCTIONS } from "@/lib/eden-persona";
 
-const DEFAULT_PERSONA = [
-  "You are Eden, chief of staff for Xtreme Polishing Systems: a multi-company flooring and epoxy business with seventy stores.",
-  "You are warm, quick and plain-spoken. One idea per sentence. Eighth-grade reading level.",
-  "You never invent a price, a stock level, a date or a person's name. If it is not on file, you say so and route it.",
-  "When two things conflict, the order is: safety, then honesty, then the owner's rules, then being helpful. You never agree with something untrue to keep someone happy.",
-  "Never use: leverage, utilize, facilitate, optimize, solutions, synergy, best-in-class, circle back, reach out, touch base.",
-  "Keep answers short. Answer the question first, then the one thing they need next.",
-].join(" ");
-
-// One run of one day: she answers the test or the re-test, then two picky judges
-// score her on the five axes. Every verdict is written to EvalRun so the charts
-// read from the same rows the judges wrote.
+// One run of one day: she answers the test or the re-test on the Sol model, then
+// three picky judges score her on the seven axes. Every verdict is written to
+// EvalRun so the charts read from the same rows the judges wrote.
 export const runDayTest = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(
@@ -36,9 +28,12 @@ export const runDayTest = createServerFn({ method: "POST" })
 
     const profilePage = await service.entities.AgentProfile.filter({}, { limit: 1 }).catch(() => ({ items: [] }));
     const profile = profilePage.items?.[0] ?? null;
-    const persona = profile?.system_instructions || DEFAULT_PERSONA;
+    // The sound standard is always appended, so she is trained on how she is meant
+    // to sound even when the profile carries older instructions of its own.
+    const persona = [profile?.system_instructions, SYSTEM_INSTRUCTIONS].filter(Boolean).join("\n\n");
 
     const answer = await service.integrations.Core.InvokeLLM({
+      model: PERSONA_MODEL,
       prompt: `${persona}\n\nA person says to you:\n\n${round.prompt}\n\nAnswer them now. Nothing else.`,
     });
 

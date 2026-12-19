@@ -5,6 +5,7 @@ import { base44 } from "@/api/base44Client";
 import PageHeader from "@/components/console/PageHeader";
 import Panel from "@/components/console/Panel";
 import AgentForm from "@/components/agent/AgentForm";
+import SoundStandard from "@/components/agent/SoundStandard";
 import ToolAccess from "@/components/agent/ToolAccess";
 import SkillList from "@/components/agent/SkillList";
 import { useAgentProfile, useSkills } from "@/hooks/useWorkspace";
@@ -70,6 +71,7 @@ function AgentPage() {
           </Panel>
 
           <div className="space-y-4">
+            <SoundStandard onApplied={refresh} />
             <Panel title="Skills" action={<span className="eyebrow">{skills?.length ?? 0}</span>}>
               <SkillList skills={skills} onChanged={refresh} />
             </Panel>

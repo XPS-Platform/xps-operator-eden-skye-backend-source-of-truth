@@ -1,0 +1,73 @@
+{
+  "name": "EdenGrant",
+  "type": "object",
+  "description": "One admitted live session: the signed grant the worker verifies, and the read-only token it presents back to this app. Server-written only.",
+  "properties": {
+    "jti": {
+      "type": "string",
+      "description": "Grant id, matches the jti claim in the admission ticket"
+    },
+    "subject": {
+      "type": "string",
+      "description": "Who the session belongs to"
+    },
+    "room": {
+      "type": "string"
+    },
+    "identity": {
+      "type": "string",
+      "description": "Participant identity reserved for the caller"
+    },
+    "expires_at": {
+      "type": "number",
+      "description": "Unix seconds the grant stops being valid"
+    },
+    "access_token": {
+      "type": "string",
+      "description": "Opaque token the worker presents to the read routes. Never sent to a browser."
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Read tools this session may call"
+    },
+    "claimed_by": {
+      "type": "string",
+      "description": "Job id that claimed the grant, so two jobs cannot share one ticket"
+    },
+    "revoked": {
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "required": [
+    "jti",
+    "room",
+    "identity",
+    "access_token"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

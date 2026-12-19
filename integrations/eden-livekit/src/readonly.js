@@ -9,9 +9,10 @@ export const inputSchemas = Object.freeze({
     limit: z.number().int().min(1).max(20).default(10),
   }).strict(),
 });
+// Token-gated routes: the opaque per-session token is the only credential presented.
 const routes = Object.freeze({
-  agent_brief: '/api/mcp/agent-brief',
-  list_templates: '/api/mcp/list-templates',
+  agent_brief: '/api/public-routes/eden-read/agent-brief',
+  list_templates: '/api/public-routes/eden-read/templates',
 });
 const short = (value, length = 500) => typeof value === 'string' ? value.slice(0, length) : '';
 

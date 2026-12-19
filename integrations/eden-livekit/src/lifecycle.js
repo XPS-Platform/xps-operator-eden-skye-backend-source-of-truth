@@ -13,7 +13,7 @@ export function manageSession({ avatar, session, startSession, room, maxDuration
   let modelClosed = false;
   const closeResources = async () => Promise.allSettled([
     ...(modelClosed ? [] : [boundedClose(() => session.close())]),
-    boundedClose(() => avatar.aclose()),
+    ...(avatar ? [boundedClose(() => avatar.aclose())] : []),
   ]);
   const onModelClosed = () => {
     modelClosed = true;
@@ -37,7 +37,7 @@ export function manageSession({ avatar, session, startSession, room, maxDuration
   session.once?.('close', onModelClosed);
   const ready = (async () => {
     try {
-      await avatar.start(session, room);
+      if (avatar) await avatar.start(session, room);
       controller.signal.throwIfAborted();
       await startSession(controller.signal);
       controller.signal.throwIfAborted();

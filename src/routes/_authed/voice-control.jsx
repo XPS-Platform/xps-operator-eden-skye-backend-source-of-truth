@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
@@ -7,6 +7,8 @@ import Panel from "@/components/console/Panel";
 import VoiceControlForm from "@/components/voice/VoiceControlForm";
 import FixedSettings from "@/components/voice/FixedSettings";
 import { useAgentProfile } from "@/hooks/useWorkspace";
+import { lazy, Suspense } from "react";
+const VoicePilotPanel = lazy(() => import("@/components/talk/VoicePilotPanel"));
 
 export const Route = createFileRoute("/_authed/voice-control")({
   head: () => ({ meta: [{ title: "Voice control — Operator" }] }),
@@ -33,6 +35,10 @@ function VoiceControlPage() {
         title="Her live voice, end to end."
         description="Every setting the platform lets you change, with the platform's own rule beside it. Hover an info mark to read the standard, and the badge tells you whether that setting needs touching at all."
       />
+
+      <ClientOnly fallback={<p>Loading Voice Mixer…</p>}>
+        <Suspense fallback={<p>Loading Voice Mixer…</p>}><VoicePilotPanel /></Suspense>
+      </ClientOnly>
 
       {isLoading ? (
         <div className="panel h-96 animate-pulse bg-card/60" />

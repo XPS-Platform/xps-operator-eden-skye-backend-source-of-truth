@@ -186,6 +186,18 @@
       "allowed_operations": [
         "read"
       ]
+    },
+    {
+      "tool_name": "send_text",
+      "route_path": "/api/eden/send-text",
+      "method": "post",
+      "description": "Send a text or picture message from the company's business number to one person. Call this whenever an owner asks you to text, message or send something to someone by phone. Body: {to: string (any US format, e.g. 5615551234), body: string (the message, up to 1600 characters), media?: string[] (public image URLs for a picture message)}. Returns {sent: true, sid, to, from, channel}, or {sent: false, error} when the carrier refuses it \u2014 say that reason plainly."
+    },
+    {
+      "tool_name": "place_call",
+      "route_path": "/api/eden/place-call",
+      "method": "post",
+      "description": "Ring one phone number from the business number and speak a short message out loud. Call this when an owner asks you to call someone. Body: {to: string (any US format), message: string (what is spoken, under 600 characters)}. Returns {placed: true, sid, status, to, from}, or {placed: false, error}. It cannot listen or hold a conversation."
     }
   ],
   "context_files": [],

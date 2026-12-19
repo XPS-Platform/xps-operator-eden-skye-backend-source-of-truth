@@ -89,9 +89,9 @@ export async function initialise({ store, now, raw = SYNTHETIC_RAW }) {
     created: intent.created,
     intent_sha256: intent.sha256,
     work_order_id: packet.work_order_id,
-    packet_id: packetRow.body.packet_id,
+    packet_id: packetRow.row.body.packet_id,
     approved_packet_id: packet.packet_id,
-    manifest_id: manifestRow.body.manifest_id,
+    manifest_id: manifestRow.row.body.manifest_id,
     contract_version: Number(contract.version),
     job_id,
   };

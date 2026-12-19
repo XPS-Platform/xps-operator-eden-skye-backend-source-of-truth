@@ -56,8 +56,10 @@ async function openSlot({ store, slot_key, now, work_id, missed }) {
   return { opened: result.inserted, duplicate: !result.inserted, slot: result.row };
 }
 
-// The tick decides only whether a slot may run. It does not run work itself.
-export async function tick({ store, now = Date.now(), work_id, worker_id = "scheduler-1", lease_ms = DEFAULT_SLOT_LEASE_MS }) {
+// The tick decides only whether a slot may open. It runs no work and takes no lease:
+// the slot row is created once (that is the deduplication), the cursor is advanced
+// under a revision guard, and the worker that runs the slot holds the lease.
+export async function tick({ store, now = Date.now(), work_id }) {
   const stop = readControl(store, "stop");
   if (stop?.stopped) return { ran: false, reason: "STOP_CONTROL_SET", slot_key: null, slot: null };
 
@@ -85,7 +87,6 @@ export async function tick({ store, now = Date.now(), work_id, worker_id = "sche
     return { ran: false, duplicate: true, reason: "SLOT_ALREADY_OPENED", slot_key, slot: opened.slot };
   }
 
-  const claimed = await claimSlot({ store, slot_key, now, worker_id, lease_ms });
   const nextCursor = {
     last_slot_key: slot_key,
     last_slot_at: Date.parse(slot_key),
@@ -98,7 +99,7 @@ export async function tick({ store, now = Date.now(), work_id, worker_id = "sche
   await recordEvent(store, {
     work_id,
     kind: missed > 0 ? "catch_up_slot" : "slot_opened",
-    detail: { slot_key, missed, policy: missed > 0 ? CATCH_UP_POLICY : "none", claimed: claimed.claimed },
+    detail: { slot_key, missed, policy: missed > 0 ? CATCH_UP_POLICY : "none" },
     at: now,
   });
   if (missed > 0) {
@@ -106,14 +107,13 @@ export async function tick({ store, now = Date.now(), work_id, worker_id = "sche
   }
 
   return {
-    ran: claimed.claimed,
+    ran: true,
     duplicate: false,
     catch_up: missed > 0,
     missed,
     policy: missed > 0 ? CATCH_UP_POLICY : "none",
     slot_key,
-    slot_lease_token: claimed.claimed ? claimed.lease_token : 0,
-    reason: claimed.claimed ? "" : claimed.reason,
-    slot: claimed.slot ?? opened.slot,
+    reason: "",
+    slot: opened.slot,
   };
 }

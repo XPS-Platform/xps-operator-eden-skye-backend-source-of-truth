@@ -33,7 +33,7 @@ import {
   versionsOf,
 } from "./memory.js";
 import { initialise, reviseContract } from "./setup.js";
-import { claimSlot, closeSlot, tick } from "./scheduler.js";
+import { claimSlot, closeSlot, slotKeyFor, tick } from "./scheduler.js";
 import { runUnit } from "./worker.js";
 import {
   FIXTURE_TRANSPORT_LABEL,
@@ -91,6 +91,14 @@ async function doWork(store, { at, slot_key, lease_token, crash_after = "" }) {
   return { ...result, sends: transport.sends(), slot_closed: Boolean(closed.updated), transport: FIXTURE_TRANSPORT_LABEL };
 }
 
+// Claim the slot (the execution lease) and run one unit under it.
+async function runSlot(store, { at, slot_key, crash_after = "" }) {
+  const claim = await claimSlot({ store, slot_key, now: at, worker_id: "worker-1" });
+  if (!claim.claimed) return { claimed: false, reason: claim.reason };
+  const summary = await doWork(store, { at, slot_key, lease_token: claim.lease_token, crash_after });
+  return { claimed: true, slot_lease_token: claim.lease_token, ...summary };
+}
+
 const commands = {
   async init({ db, at }) {
     const store = openStore(db, "writer-1");
@@ -117,10 +125,10 @@ const commands = {
   async tick({ db, at, flags }) {
     const store = openStore(db, "scheduler-1");
     try {
-      const decision = await tick({ store, now: at, work_id: WORK_ID, worker_id: "scheduler-1" });
+      const decision = await tick({ store, now: at, work_id: WORK_ID });
       const summary = { tick: decision };
       if (decision.ran && !flags["schedule-only"]) {
-        summary.work = await doWork(store, { at, slot_key: decision.slot_key, lease_token: decision.slot_lease_token });
+        summary.work = await runSlot(store, { at, slot_key: decision.slot_key });
       }
       out("tick", { db: store.path, ...summary });
       return summary;
@@ -132,19 +140,13 @@ const commands = {
   async work({ db, at, flags }) {
     const store = openStore(db, "writer-1");
     try {
-      const slot_key = `${iso(Math.floor(at / 900_000) * 900_000).slice(0, 16)}Z`;
-      const claim = await claimSlot({ store, slot_key, now: at, worker_id: "worker-1" });
-      if (!claim.claimed) {
-        out("work", { db: store.path, slot_key, claimed: false, reason: claim.reason });
-        return { claimed: false, reason: claim.reason };
-      }
-      const summary = await doWork(store, {
+      const slot_key = slotKeyFor(at);
+      const summary = await runSlot(store, {
         at,
         slot_key,
-        lease_token: claim.lease_token,
         crash_after: flags["crash-after"] ?? "",
       });
-      out("work", { db: store.path, slot_key, slot_lease_token: claim.lease_token, ...summary });
+      out("work", { db: store.path, slot_key, ...summary });
       return summary;
     } finally {
       store.close();
@@ -277,15 +279,16 @@ async function main() {
   const db = flags.db ? resolve(flags.db) : DEFAULT_DB;
   const at = atOf(flags);
 
-  if (command === "help" || !commands[command]) {
+  const known = command === "demo" || Boolean(commands[command]);
+  if (!known) {
     out("usage", {
       entry: "src/lib/universal-backend/sandbox-os/run.mjs",
       command: "node --import ./test/helpers/register.mjs src/lib/universal-backend/sandbox-os/run.mjs tick",
-      commands: Object.keys(commands),
+      commands: [...Object.keys(commands), "demo"],
       flags: ["--db=<absolute .sqlite>", "--at=<ISO>", "--crash-after=effect", "--schedule-only"],
       db_default: DEFAULT_DB,
     });
-    if (!commands[command] && command !== "help") globalThis.process.exitCode = 2;
+    if (command !== "help") globalThis.process.exitCode = 2;
     return;
   }
 

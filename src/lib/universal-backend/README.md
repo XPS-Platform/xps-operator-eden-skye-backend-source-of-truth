@@ -36,6 +36,7 @@ host; cross-sandbox persistence still unproven, and said so.
 | projection | `sheets-projection.js` | disabled-by-default Sheets log projection; ledger stays authoritative; one row per stable event; an outage only lags reporting (see `SOP.md` §12) |
 | sandbox mode | `session.js` | WORK vs SESSION: a disposable window (wall clock + step cap) over a durable job; a session ending leaves the work resumable, never done or cancelled (see `SANDBOX-MODE.md`) |
 | store | `sqlite-store.js` | the same store interface on a real engine: true `UNIQUE` admission, transactional fenced updates, bounded busy handling, versioned file (see `EMBEDDED-STORE.md`) |
+| sandbox OS | `sandbox-os/run.mjs` | the single executable entry: durable memory, scheduler tick with catch-up, one bounded unit per wake (operator guide: `sandbox-os/START-HERE.md`) |
 
 ## Routine operation needs no human
 

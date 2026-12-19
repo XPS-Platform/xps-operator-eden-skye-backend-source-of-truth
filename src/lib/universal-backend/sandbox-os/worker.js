@@ -62,8 +62,11 @@ export async function runUnit({ store, work_id, now, worker_id, transport, verif
   const job_id = await jobIdFor(manifest.tenant, packet.operation, key);
   const effect_key = effectKeyFor(job_id);
 
+  // No admission row yet means this is the first attempt: the loop admits it, using
+  // the stored key, so the job id is the same one every later process computes.
   const resume = await resumeJob(store, job_id, { now, transport });
-  if (!resume.resumable) {
+  const first_attempt = resume.status === "missing";
+  if (!first_attempt && !resume.resumable) {
     await recordDecision(store, { work_id, decision: "not_resumed", detail: { job_id, reason: resume.reason, status: resume.status }, at: now });
     return { ran: false, reason: resume.reason, job_id, work_id, status: resume.status, effects: 0, receipts: 0 };
   }
@@ -82,7 +85,7 @@ export async function runUnit({ store, work_id, now, worker_id, transport, verif
     job_id,
     stage: "resuming",
     prior_status: resume.status,
-    prior_attempts: resume.attempts,
+    prior_attempts: resume.attempts ?? 0,
     recovery,
     at: iso(now),
   });

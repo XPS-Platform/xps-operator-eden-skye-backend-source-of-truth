@@ -1,0 +1,92 @@
+{
+  "name": "XpsDocument",
+  "type": "object",
+  "properties": {
+    "file_id": {
+      "type": "string"
+    },
+    "root_id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "mime_type": {
+      "type": "string"
+    },
+    "source_url": {
+      "type": "string"
+    },
+    "source_version": {
+      "type": "string"
+    },
+    "source_modified_at": {
+      "type": "string"
+    },
+    "source_size": {
+      "type": "number"
+    },
+    "source_status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "missing"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ]
+    },
+    "snapshot_status": {
+      "type": "string",
+      "enum": [
+        "ready",
+        "pending",
+        "blocked",
+        "error"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "gray",
+        "red"
+      ]
+    },
+    "latest_version_id": {
+      "type": "string"
+    },
+    "last_seen_at": {
+      "type": "string"
+    },
+    "last_error": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "file_id",
+    "root_id",
+    "name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

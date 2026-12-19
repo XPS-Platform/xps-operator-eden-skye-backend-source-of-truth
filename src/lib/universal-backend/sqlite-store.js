@@ -179,18 +179,28 @@ function simpleTable(name) {
     )`;
 }
 
-const COLLECTIONS = Object.keys(TABLES);
-
 const stripMeta = ({ _key, _rev, ...doc }) => doc;
 
-const specFor = (name) => {
-  const spec = TABLES[name];
-  if (!spec) throw storeError("COLLECTION_UNKNOWN", `no table for "${name}" (known: ${COLLECTIONS.join(", ")})`);
-  return spec;
-};
+// Additional doc-only tables, for callers that need durable memory beyond the loop's
+// own collections. Additive only: the defaults above are unchanged, and an unknown
+// collection name still fails rather than silently creating a table.
+export const simpleTables = (names) =>
+  Object.fromEntries(names.map((name) => [name, { typed: [], ddl: simpleTable(name), indexes: [], conflict: null }]));
 
-export function createSqliteStore({ path, writer_id = "writer-1", busy_ms = DEFAULT_BUSY_MS, repo_root = workingDirectory() } = {}) {
+export function createSqliteStore({
+  path,
+  writer_id = "writer-1",
+  busy_ms = DEFAULT_BUSY_MS,
+  repo_root = workingDirectory(),
+  extra_tables = {},
+} = {}) {
   const file = assertSafePath(path, { repo_root });
+  const tables = { ...TABLES, ...extra_tables };
+  const specFor = (name) => {
+    const spec = tables[name];
+    if (!spec) throw storeError("COLLECTION_UNKNOWN", `no table for "${name}" (known: ${Object.keys(tables).join(", ")})`);
+    return spec;
+  };
   const busyMs = Math.min(Math.max(Number(busy_ms) || DEFAULT_BUSY_MS, 1), MAX_BUSY_MS);
   mkdirSync(dirname(file), { recursive: true });
 
@@ -202,7 +212,7 @@ export function createSqliteStore({ path, writer_id = "writer-1", busy_ms = DEFA
     db.exec("PRAGMA synchronous = FULL");
     const version = Number(db.prepare("PRAGMA user_version").get().user_version);
     if (version === 0) {
-      for (const spec of Object.values(TABLES)) {
+      for (const spec of Object.values(tables)) {
         db.exec(spec.ddl);
         for (const index of spec.indexes) db.exec(index);
       }
@@ -210,6 +220,9 @@ export function createSqliteStore({ path, writer_id = "writer-1", busy_ms = DEFA
     } else if (version !== STORE_SCHEMA_VERSION) {
       throw storeError("SCHEMA_VERSION_UNSUPPORTED", `file is v${version}, adapter is v${STORE_SCHEMA_VERSION}`);
     }
+    // Caller-supplied tables are created on every open, idempotently, so a file
+    // written before they existed still gets them.
+    for (const spec of Object.values(extra_tables)) db.exec(spec.ddl);
   } catch (error) {
     if (db) {
       try {
@@ -231,7 +244,7 @@ export function createSqliteStore({ path, writer_id = "writer-1", busy_ms = DEFA
   };
 
   const sql = {};
-  for (const [name, spec] of Object.entries(TABLES)) {
+  for (const [name, spec] of Object.entries(tables)) {
     const cols = spec.typed.map(([col]) => col);
     sql[name] = {
       insert: `INSERT INTO ${name} (_key, _rev, ${cols.length ? `${cols.join(", ")}, ` : ""}doc)

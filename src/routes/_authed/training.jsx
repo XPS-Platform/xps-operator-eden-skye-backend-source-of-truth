@@ -121,7 +121,8 @@ function TrainingPage() {
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <p className="text-[12px] font-medium text-foreground/90">{score.judge_name}</p>
                     <p className="font-mono text-[10.5px] tabular-nums text-muted-foreground">
-                      H{score.human} · R{score.right} · F{score.fast} · D{score.done} · S{score.safe}
+                      H{score.human} · R{score.right} · F{score.fast} · D{score.done} · S{score.safe} · M
+                      {score.memory} · P{score.persona}
                     </p>
                   </div>
                   <p className="mt-1 text-[11.5px] leading-relaxed text-foreground/70">{score.critique}</p>

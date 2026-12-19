@@ -1,6 +1,6 @@
 // Reading the judge rows back into something a chart can hold.
 
-export const AXIS_KEYS = ["human", "right", "fast", "done", "safe"];
+export const AXIS_KEYS = ["human", "right", "fast", "done", "safe", "memory", "persona"];
 
 export const overall = (run) =>
   Math.round(AXIS_KEYS.reduce((sum, key) => sum + (Number(run[key]) || 0), 0) / AXIS_KEYS.length);

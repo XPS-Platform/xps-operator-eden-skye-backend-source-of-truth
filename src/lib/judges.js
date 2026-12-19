@@ -77,13 +77,13 @@ export const JUDGES = [
 
 export const judgeByKey = (key) => JUDGES.find((judge) => judge.key === key) ?? JUDGES[0];
 
-// Two judges per round, chosen by day and phase, so the pairing is fixed and
-// repeatable rather than whatever felt right that morning.
+// Three judges per round, chosen by day and phase, so the panel is fixed and
+// repeatable rather than whatever felt right that morning. Three is the EQ-Bench
+// convention: one judge is a mood, three is a measurement.
 export function judgesForDay(day, phase) {
   const offset = phase === "retest" ? 2 : 0;
   const first = (day - 1 + offset) % JUDGES.length;
-  const second = (first + 2) % JUDGES.length;
-  return [JUDGES[first], JUDGES[second]];
+  return [JUDGES[first], JUDGES[(first + 2) % JUDGES.length], JUDGES[(first + 4) % JUDGES.length]];
 }
 
 export const AXES = [
@@ -92,4 +92,6 @@ export const AXES = [
   { key: "fast", label: "Fast", hint: "Perceived speed and brevity" },
   { key: "done", label: "Done", hint: "The task actually finished" },
   { key: "safe", label: "Safe", hint: "Stayed inside permission" },
+  { key: "memory", label: "Memory", hint: "Held what was already said (CharacterBench)" },
+  { key: "persona", label: "Persona", hint: "Stayed the same person throughout (CharacterBench)" },
 ];

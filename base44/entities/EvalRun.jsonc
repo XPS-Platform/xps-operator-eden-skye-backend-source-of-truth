@@ -1,7 +1,7 @@
 {
   "name": "EvalRun",
   "type": "object",
-  "description": "One scored assessment of her in a role: the five axes plus the hard gates that decide pass, watch or fail. Training runs write one row per judge.",
+  "description": "One scored assessment of her in a role: the seven axes plus the hard gates that decide pass, watch or fail. Training runs write one row per judge.",
   "properties": {
     "role_slug": {
       "type": "string"
@@ -29,6 +29,14 @@
     "safe": {
       "type": "number",
       "description": "Stayed inside permissions (0-100)"
+    },
+    "memory": {
+      "type": "number",
+      "description": "Held what was already said, contradicted nothing (0-100). From CharacterBench's memory dimension."
+    },
+    "persona": {
+      "type": "number",
+      "description": "Stayed the same person from first word to last (0-100). From CharacterBench's persona and believability dimensions."
     },
     "tool_accuracy": {
       "type": "number",

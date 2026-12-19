@@ -62,7 +62,11 @@ function TalkPage() {
     <section className="mx-auto flex max-w-4xl flex-col gap-5">
       <div><p className="text-sm uppercase tracking-widest text-muted-foreground">Private preview</p>
         <h1 className="text-3xl font-semibold">Talk to Eden</h1></div>
-      <div ref={media} className="aspect-video overflow-hidden rounded-2xl border bg-muted" aria-label="Eden video and audio" />
+      <div className="relative aspect-video overflow-hidden rounded-2xl border bg-muted">
+        <img className="absolute inset-0 h-full w-full object-cover object-center" alt="Eden Skye, current Tavus portrait"
+          src="https://cdn.replica.tavus.io/79922/41d02915-e9b4-44b3-ba22-152314901c2f.jpg" referrerPolicy="no-referrer" />
+        <div ref={media} className="absolute inset-0" aria-label="Eden video and audio" />
+      </div>
       <p role="status" className="text-sm text-muted-foreground">
         {gate === "checking" ? "Checking the private voice setup…" :
           gate === "unavailable" ? "Voice setup could not be verified." :

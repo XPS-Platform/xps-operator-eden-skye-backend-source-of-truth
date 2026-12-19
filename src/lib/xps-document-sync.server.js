@@ -116,16 +116,21 @@ export async function acquireLease(control, row, runId, now = Date.now()) {
   return result.updated === 1;
 }
 
-async function inventory(drive) {
+async function inventory(drive, guard) {
   const files = [];
   const exclusions = [];
   let inspected = 0;
+  let pages = 0;
   for (const folder of SOURCE_FOLDERS) {
+    await guard();
     const meta = await (await drive("files/" + folder.id, { fields: FIELDS, supportsAllDrives: true })).json();
     if (meta.trashed || !meta.parents?.includes(CANONICAL_FOLDER) ||
         meta.mimeType !== "application/vnd.google-apps.folder") throw failure("SOURCE_FOLDER_SCOPE_CHANGED");
     let token = "";
     do {
+      await guard();
+      pages += 1;
+      if (pages > 10) throw failure("INVENTORY_PAGE_LIMIT");
       const page = await (await drive("files", {
         q: "'" + folder.id + "' in parents and trashed = false",
         fields: "nextPageToken,incompleteSearch,files(" + FIELDS + ")",
@@ -175,6 +180,7 @@ export async function runDocumentRefresh(base44, mode = "auto") {
     source_count: 0, snapshots_created: 0, snapshots_verified: 0, pending_count: 0,
     blocked_count: 0, error_codes: [], full_reconciled: false, integrity_verified: false };
   let runRecord;
+  let releaseError;
   const guard = async () => {
     if (Date.now() - started > 90_000) throw failure("RUN_TIME_BUDGET");
     const lease = await entities.XpsDocumentSyncControl.get(control.id);
@@ -185,7 +191,7 @@ export async function runDocumentRefresh(base44, mode = "auto") {
     const { accessToken } = await service.connectors.getConnection("googledrive");
     if (!accessToken) throw failure("DRIVE_CONNECTION_MISSING");
     const drive = driveClient(accessToken);
-    const { files, unsupportedCount } = await inventory(drive);
+    const { files, unsupportedCount } = await inventory(drive, guard);
     report.source_count = files.length;
     report.blocked_count = unsupportedCount;
     const seen = new Set();
@@ -198,8 +204,11 @@ export async function runDocumentRefresh(base44, mode = "auto") {
         mime_type: file.mimeType, source_url: "https://drive.google.com/file/d/" + encodeURIComponent(file.id) + "/view",
         source_version: sourceVersion(file), source_modified_at: file.modifiedTime,
         source_size: Number(file.size || 0), source_status: "active", last_seen_at: stamp() };
-      if (document) document = await entities.XpsDocument.update(document.id, source);
-      else document = await entities.XpsDocument.create({ ...source, snapshot_status: "pending" });
+      await guard();
+      if (document) {
+        const changed = document.source_version !== source.source_version;
+        document = await entities.XpsDocument.update(document.id, { ...source, ...(changed ? { snapshot_status: "pending" } : {}) });
+      } else document = await entities.XpsDocument.create({ ...source, snapshot_status: "pending" });
       try {
         let version = await exactlyOne(entities.XpsDocumentVersion, { file_id: file.id, source_version: source.source_version });
         if (!version) {
@@ -207,6 +216,7 @@ export async function runDocumentRefresh(base44, mode = "auto") {
           if (Number(file.size || 0) > MAX_BYTES) throw failure("FILE_TOO_LARGE");
           if (report.snapshots_created >= MAX_COPIES) {
             report.pending_count += 1;
+            await guard();
             await entities.XpsDocument.update(document.id, { snapshot_status: "pending", last_error: "COPY_BUDGET_DEFERRED" });
             continue;
           }
@@ -239,7 +249,8 @@ export async function runDocumentRefresh(base44, mode = "auto") {
           report.snapshots_created += 1;
           copiedBytes += bytes.byteLength;
         }
-        if (!version.verified_at || weeklyDue) {
+        const verifiedAt = Date.parse(version.verified_at || "");
+        if (!Number.isFinite(verifiedAt) || (weeklyDue && verifiedAt < started - WEEK)) {
           if (report.snapshots_verified >= MAX_VERIFY) { report.pending_count += 1; continue; }
           await verifyPrivate(service, version);
           await guard();
@@ -265,7 +276,10 @@ export async function runDocumentRefresh(base44, mode = "auto") {
         const page = await entities.XpsDocument.filter({ root_id: { $in: SOURCE_FOLDERS.map((item) => item.id) }, source_status: "active" },
           { limit: 100, ...(cursor ? { cursor } : {}) });
         for (const item of page.items) {
-          if (!seen.has(item.file_id)) await entities.XpsDocument.update(item.id, { source_status: "missing" });
+          if (!seen.has(item.file_id)) {
+            await guard();
+            await entities.XpsDocument.update(item.id, { source_status: "missing" });
+          }
         }
         cursor = page.has_more ? page.next_cursor : null;
       } while (cursor);
@@ -282,15 +296,21 @@ export async function runDocumentRefresh(base44, mode = "auto") {
         ...(report.full_reconciled ? { last_full_at: Date.now() } : {}),
         ...(report.integrity_verified ? { last_integrity_at: Date.now() } : {}) } });
     if (result.success !== true || result.updated !== 1 || result.has_more !== false) throw failure("LEASE_LOST");
-    return report;
   } catch (error) {
     const code = error.syncCode || "SYNC_OPERATION_FAILED";
     report.status = "failed"; report.finished_at = stamp(); report.error_codes.push(code);
     if (runRecord) await entities.XpsDocumentSyncRun.update(runRecord.id, report).catch(() => {});
-    return report;
   } finally {
-    const release = await entities.XpsDocumentSyncControl.updateMany(
-      { id: control.id, lease_owner: runId }, { $set: { lease_owner: "", lease_expires_at: 0 } });
-    if (release.success !== true || ![0, 1].includes(release.updated) || release.has_more !== false) throw failure("LEASE_RELEASE_UNVERIFIED");
+    try {
+      const release = await entities.XpsDocumentSyncControl.updateMany(
+        { id: control.id, lease_owner: runId }, { $set: { lease_owner: "", lease_expires_at: 0 } });
+      if (release.success !== true || ![0, 1].includes(release.updated) || release.has_more !== false) releaseError = failure("LEASE_RELEASE_UNVERIFIED");
+    } catch { releaseError = failure("LEASE_RELEASE_UNVERIFIED"); }
   }
+  if (releaseError) {
+    report.status = "failed"; report.error_codes.push(releaseError.syncCode);
+    if (runRecord) await entities.XpsDocumentSyncRun.update(runRecord.id, report).catch(() => {});
+    throw releaseError;
+  }
+  return report;
 }

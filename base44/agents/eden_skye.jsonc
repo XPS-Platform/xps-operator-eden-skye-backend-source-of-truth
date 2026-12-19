@@ -99,7 +99,15 @@
   "app_user_connector_configs": [],
   "selected_skill_names": [
     "plain-language",
-    "what-eden-declines"
+    "what-eden-declines",
+    "running-the-day",
+    "handling-a-customer",
+    "quoting-and-bidding",
+    "chasing-money",
+    "escalating",
+    "writing-a-briefing",
+    "training-and-scoring",
+    "using-the-directory"
   ],
   "selected_workspace_skill_ids": [],
   "model": "gpt_6_sol",

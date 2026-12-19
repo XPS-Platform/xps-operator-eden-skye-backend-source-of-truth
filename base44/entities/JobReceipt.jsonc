@@ -1,0 +1,59 @@
+{
+  "name": "JobReceipt",
+  "type": "object",
+  "description": "The proof a job produced exactly one effect: a deterministic receipt id, the effect key, and whether acceptance was allowed to pass.",
+  "properties": {
+    "job_id": {
+      "type": "string"
+    },
+    "receipt_id": {
+      "type": "string",
+      "description": "Derived from the job id, so a retry cannot mint a second receipt"
+    },
+    "effect_key": {
+      "type": "string",
+      "description": "The idempotency key of the one effect this job was allowed to cause"
+    },
+    "outcome": {
+      "type": "string"
+    },
+    "acceptance": {
+      "type": "string",
+      "description": "pass, or the reason acceptance is blocked"
+    },
+    "detail": {
+      "type": "string"
+    },
+    "duration_ms": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "job_id",
+    "receipt_id",
+    "effect_key",
+    "outcome"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

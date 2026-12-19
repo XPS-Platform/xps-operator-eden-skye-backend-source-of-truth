@@ -1,0 +1,104 @@
+{
+  "name": "JobRecord",
+  "type": "object",
+  "description": "One job in the single durable queue: what it is, who holds its lease, and which receipt proves it finished.",
+  "properties": {
+    "job_id": {
+      "type": "string",
+      "description": "Caller-supplied, stable. The same id can never create a second job."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "dry_run",
+        "sync",
+        "build",
+        "outreach"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple",
+        "yellow"
+      ],
+      "default": "dry_run"
+    },
+    "expected_outcome": {
+      "type": "string",
+      "description": "Stated before the run, so the result can be judged rather than described"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "claimed",
+        "done",
+        "failed",
+        "quarantined"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "green",
+        "red",
+        "yellow"
+      ],
+      "default": "queued"
+    },
+    "lease_owner": {
+      "type": "string",
+      "description": "The worker holding the claim. Empty means nobody."
+    },
+    "lease_expires_at": {
+      "type": "number",
+      "default": 0,
+      "description": "Epoch ms. Zero means free."
+    },
+    "attempts": {
+      "type": "number",
+      "default": 0
+    },
+    "idempotency_key": {
+      "type": "string"
+    },
+    "receipt_id": {
+      "type": "string"
+    },
+    "claimed_at": {
+      "type": "string"
+    },
+    "finished_at": {
+      "type": "string"
+    },
+    "detail": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "job_id",
+    "kind",
+    "expected_outcome"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

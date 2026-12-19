@@ -1,0 +1,38 @@
+{
+  "name": "XPS Private Document Refresh",
+  "description": "Hourly refresh of approved Documents and Receipts into private snapshots. Daily source reconciliation and weekly verification of current snapshots run when due. Existing Eden Operations monitor remains separate.",
+  "trigger": {
+    "config": {
+      "trigger_type": "scheduled",
+      "cron_expression": "35 * * * *",
+      "timezone": "America/New_York"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "xps_private_document_refresh",
+      "version": "1.0.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "refresh_documents": {
+          "call": "invoke_server_route",
+          "with": {
+            "path": "/api/xps-document-refresh",
+            "method": "POST",
+            "body": {
+              "mode": "auto"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Refresh private documents",
+            "description": "Drive copies and integrity receipts"
+          }
+        }
+      }
+    ]
+  }
+}

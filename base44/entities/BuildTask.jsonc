@@ -1,0 +1,99 @@
+{
+  "name": "BuildTask",
+  "type": "object",
+  "description": "One step of the end-to-end build plan: what it is, which phase it belongs to, who owns it, when it lands, and the gate it has to clear.",
+  "properties": {
+    "phase": {
+      "type": "string",
+      "description": "Phase key, e.g. sandbox, repo, phone"
+    },
+    "phase_label": {
+      "type": "string",
+      "description": "How the phase reads on screen"
+    },
+    "title": {
+      "type": "string"
+    },
+    "detail": {
+      "type": "string",
+      "description": "What actually has to happen, and how to know it is done"
+    },
+    "owner": {
+      "type": "string",
+      "enum": [
+        "you",
+        "eden",
+        "team",
+        "platform"
+      ],
+      "enumColors": [
+        "yellow",
+        "purple",
+        "blue",
+        "gray"
+      ],
+      "default": "eden"
+    },
+    "start": {
+      "type": "string",
+      "description": "First day, YYYY-MM-DD"
+    },
+    "due": {
+      "type": "string",
+      "description": "Last day, YYYY-MM-DD"
+    },
+    "gate": {
+      "type": "string",
+      "description": "The bar this phase must clear before the next one is built on it"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "todo",
+        "in_progress",
+        "blocked",
+        "done"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "red",
+        "green"
+      ],
+      "default": "todo"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "order": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "phase",
+    "title"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

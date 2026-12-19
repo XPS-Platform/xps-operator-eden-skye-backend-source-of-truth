@@ -6,6 +6,8 @@ const KINDS = [
   ["builder_doc", "Builder"],
   ["governance", "Governance"],
   ["audit", "Audit"],
+  ["test", "Tests"],
+  ["decision", "Decisions"],
   ["rollback", "Rollback"],
 ];
 

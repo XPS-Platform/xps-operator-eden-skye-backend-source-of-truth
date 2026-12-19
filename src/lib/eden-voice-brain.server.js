@@ -1,6 +1,6 @@
 // Her ears on the phone line. Twilio hears the caller and hands us the words;
 // this turns those words into a short answer in her own voice, with the call so far.
-import { PERSONA_MODEL, SYSTEM_INSTRUCTIONS } from "@/lib/eden-persona";
+import { PHONE_MODEL, SYSTEM_INSTRUCTIONS } from "@/lib/eden-persona";
 
 const tail = (value) => String(value ?? "").replace(/\D/g, "").slice(-10);
 
@@ -30,12 +30,15 @@ export async function callHistory(service, callSid) {
   if (!callSid) return [];
   const page = await service.entities.Message.filter(
     { provider_sid: callSid },
-    { sort: "created_date", limit: 30 },
+    { sort: "created_date", limit: 12 },
   ).catch(() => ({ items: [] }));
 
+  // The last few turns only: a long transcript slows the reply past what a
+  // caller will wait for.
   return (page.items ?? [])
     .filter((row) => String(row.body ?? "").trim() && row.body !== "Incoming call")
-    .map((row) => `${row.direction === "inbound" ? "Caller" : "You"}: ${String(row.body).slice(0, 600)}`);
+    .map((row) => `${row.direction === "inbound" ? "Caller" : "You"}: ${String(row.body).slice(0, 600)}`)
+    .slice(-8);
 }
 
 export async function answerCaller({ service, speech, name, history, profile }) {
@@ -53,7 +56,7 @@ export async function answerCaller({ service, speech, name, history, profile }) 
     .filter(Boolean)
     .join("\n\n");
 
-  const reply = await service.integrations.Core.InvokeLLM({ model: PERSONA_MODEL, prompt });
+  const reply = await service.integrations.Core.InvokeLLM({ model: PHONE_MODEL, prompt });
   const text = typeof reply === "string" ? reply : String(reply?.text ?? "");
   return text.replace(/\s+/g, " ").trim().slice(0, 600);
 }

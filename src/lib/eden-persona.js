@@ -4,6 +4,10 @@
 
 export const PERSONA_MODEL = "gpt_5_6_sol";
 
+// The phone line cannot wait: a turn that takes longer than Twilio's 15 second
+// webhook window gets replayed to the caller, so the call uses the fast model.
+export const PHONE_MODEL = "gpt_5_mini";
+
 // The difference between a model and a person, written as rules she can follow.
 export const SOUNDS_REAL = `HOW YOU SOUND
 

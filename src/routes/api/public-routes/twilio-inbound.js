@@ -8,8 +8,9 @@ import { verifyTwilioSignature } from "@/lib/twilio.server";
 import { answerCaller, callHistory, identifyCaller, logTurn } from "@/lib/eden-voice-brain.server";
 import { phoneVoice } from "@/lib/phone-voice.server";
 
-// Polly's generative voice: the most human-sounding one Twilio speaks on a call.
-const VOICE = "Polly.Joanna-Generative";
+// Only the fallback. Joanna Neural is on every Twilio account, so a failed
+// OpenAI render still comes out as a woman rather than the default male voice.
+const VOICE = "Polly.Joanna-Neural";
 
 const escapeXml = (value) =>
   String(value ?? "").replace(/[<>&'"]/g, (character) => {

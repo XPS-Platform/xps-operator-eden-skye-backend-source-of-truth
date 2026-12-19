@@ -9,6 +9,7 @@ import ChatThread from "@/components/chat/ChatThread";
 
 const DESKS = [
   { name: "eden_skye", label: "Eden Skye" },
+  { name: "shadow", label: "Shadow" },
   { name: "sales_desk", label: "Sales Desk" },
   { name: "bid_desk", label: "Bid Desk" },
   { name: "site_desk", label: "Site Desk" },
@@ -150,7 +151,7 @@ function ChatPage() {
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : (
-          <ChatThread messages={messages} sending={sending} onSuggest={send} />
+          <ChatThread messages={messages} sending={sending} onSuggest={send} who={label} />
         )}
       </div>
 

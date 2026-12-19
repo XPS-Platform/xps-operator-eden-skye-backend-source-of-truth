@@ -144,14 +144,14 @@ async function inventory(drive, guard) {
         if (excludedName(file.name)) continue;
         if (!file.parents?.includes(folder.id)) throw failure("SOURCE_PARENT_CHANGED");
         // No shortcut following or implicit expansion into another folder.
-        if (!ALLOWED.has(file.mimeType)) { exclusions.push(file.id); continue; }
+        if (!ALLOWED.has(file.mimeType)) { exclusions.push({ ...file, rootId: folder.id }); continue; }
         files.push({ ...file, rootId: folder.id });
       }
       if (files.length + exclusions.length > MAX_FILES) throw failure("INVENTORY_LIMIT");
       token = page.nextPageToken || "";
     } while (token);
   }
-  return { files, unsupportedCount: exclusions.length };
+  return { files, exclusions };
 }
 
 async function verifyPrivate(service, version) {
@@ -178,7 +178,7 @@ export async function runDocumentRefresh(base44, mode = "auto") {
   const weeklyDue = mode === "verify" || started - control.last_integrity_at >= WEEK;
   const report = { run_id: runId, mode, status: "running", started_at: stamp(),
     source_count: 0, snapshots_created: 0, snapshots_verified: 0, pending_count: 0,
-    blocked_count: 0, error_codes: [], full_reconciled: false, integrity_verified: false };
+    blocked_count: 0, error_codes: [], attention_codes: [], full_reconciled: false, integrity_verified: false };
   let runRecord;
   let releaseError;
   const guard = async () => {
@@ -191,10 +191,20 @@ export async function runDocumentRefresh(base44, mode = "auto") {
     const { accessToken } = await service.connectors.getConnection("googledrive");
     if (!accessToken) throw failure("DRIVE_CONNECTION_MISSING");
     const drive = driveClient(accessToken);
-    const { files, unsupportedCount } = await inventory(drive, guard);
-    report.source_count = files.length;
-    report.blocked_count = unsupportedCount;
-    const seen = new Set();
+    const { files, exclusions } = await inventory(drive, guard);
+    report.source_count = files.length + exclusions.length;
+    report.blocked_count = exclusions.length;
+    const seen = new Set(exclusions.map((file) => file.id));
+    if (exclusions.length) report.attention_codes.push("UNSUPPORTED_ITEMS_EXCLUDED");
+    for (const file of exclusions) {
+      const prior = await exactlyOne(entities.XpsDocument, { file_id: file.id });
+      const state = { file_id: file.id, root_id: file.rootId, name: file.name.slice(0, 240),
+        mime_type: file.mimeType, source_version: sourceVersion(file), source_status: "active",
+        last_seen_at: stamp(), snapshot_status: "blocked", last_error: "UNSUPPORTED_ITEM" };
+      await guard();
+      if (prior) await entities.XpsDocument.update(prior.id, state);
+      else await entities.XpsDocument.create(state);
+    }
     let copiedBytes = 0;
     for (const file of files) {
       await guard();
@@ -262,10 +272,11 @@ export async function runDocumentRefresh(base44, mode = "auto") {
       } catch (error) {
         const code = error.syncCode || "SNAPSHOT_OPERATION_FAILED";
         if (["LEASE_LOST", "RUN_TIME_BUDGET"].includes(code)) throw error;
-        report.error_codes.push(code);
-        if (["FILE_TOO_LARGE", "SENSITIVE_CONTENT_EXCLUDED", "DOWNLOAD_NOT_PERMITTED"].includes(code)) report.blocked_count += 1;
+        const blocked = ["FILE_TOO_LARGE", "SENSITIVE_CONTENT_EXCLUDED", "DOWNLOAD_NOT_PERMITTED"].includes(code);
+        if (blocked) { report.blocked_count += 1; report.attention_codes.push(code); }
+        else report.error_codes.push(code);
         await guard();
-        await entities.XpsDocument.update(document.id, { snapshot_status: "error", last_error: code });
+        await entities.XpsDocument.update(document.id, { snapshot_status: blocked ? "blocked" : "error", last_error: code });
       }
     }
     if (dailyDue) {
@@ -286,7 +297,7 @@ export async function runDocumentRefresh(base44, mode = "auto") {
       report.full_reconciled = !report.error_codes.length && !report.pending_count && !report.blocked_count;
     }
     report.integrity_verified = weeklyDue && !report.error_codes.length && !report.pending_count && !report.blocked_count;
-    report.status = report.error_codes.length ? "failed" : report.pending_count || report.blocked_count ? "partial" : "completed";
+    report.status = report.error_codes.length ? "failed" : report.pending_count || report.blocked_count ? "attention" : "completed";
     report.finished_at = stamp();
     await guard();
     await entities.XpsDocumentSyncRun.update(runRecord.id, report);

@@ -20,6 +20,7 @@ import {
   Radar,
   ShieldAlert,
   SlidersHorizontal,
+  UserCog,
   Users,
   Workflow,
 } from "lucide-react";
@@ -34,6 +35,7 @@ export const NAV_ITEMS = [
   { to: "/training", label: "Training", icon: GraduationCap },
   { to: "/operations", label: "Operations", icon: Radar },
   { to: "/duties", label: "Duties", icon: ClipboardList },
+  { to: "/roles", label: "Roles", icon: UserCog },
   { to: "/audit", label: "Audit", icon: ShieldAlert },
   { to: "/people", label: "People", icon: Users },
   { to: "/standard", label: "Standard", icon: Gauge },

@@ -1,0 +1,111 @@
+{
+  "name": "BlueprintDoc",
+  "type": "object",
+  "description": "One document in the system vault: an architecture record, a roadmap, a checklist, a builder brief, a governance rule, an audit, a decision, an approval, a test record, evidence, or a rollback plan.",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "architecture",
+        "roadmap",
+        "checklist",
+        "builder_doc",
+        "governance",
+        "audit",
+        "decision",
+        "approval",
+        "test",
+        "evidence",
+        "rollback",
+        "log"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "yellow",
+        "green",
+        "pink",
+        "red",
+        "gray",
+        "blue",
+        "green",
+        "yellow",
+        "purple",
+        "gray"
+      ],
+      "default": "architecture"
+    },
+    "title": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string",
+      "description": "Stable handle, unique per document"
+    },
+    "summary": {
+      "type": "string",
+      "description": "One line: what this document decides or records"
+    },
+    "body": {
+      "type": "string",
+      "description": "The document itself, in markdown"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "approved",
+        "superseded"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "gray"
+      ],
+      "default": "draft"
+    },
+    "version": {
+      "type": "string",
+      "default": "1.0"
+    },
+    "owner": {
+      "type": "string",
+      "description": "Who holds this document: Chris, Jeremy, Eden, or a desk"
+    },
+    "source": {
+      "type": "string",
+      "description": "Where it came from: conversation, audit, platform scan, archive"
+    },
+    "order": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "kind",
+    "title",
+    "slug"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

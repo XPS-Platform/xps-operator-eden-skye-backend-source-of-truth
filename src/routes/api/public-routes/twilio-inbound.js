@@ -1,12 +1,39 @@
 // What Twilio calls when someone texts or rings a business number.
 // Public by nature, so the request has to prove itself with Twilio's signature.
+//
+// On a call this is a loop, not a greeting: Twilio listens, posts what it heard
+// back to this same route, she answers out loud, and it listens again.
 import { createFileRoute } from "@tanstack/react-router";
 import { verifyTwilioSignature } from "@/lib/twilio.server";
+import { answerCaller, callHistory, identifyCaller, logTurn } from "@/lib/eden-voice-brain.server";
 
-const twiml = (inner) =>
+// The neural Polly voice, not the old robotic one.
+const VOICE = "Polly.Joanna-Neural";
+
+const escapeXml = (value) =>
+  String(value ?? "").replace(/[<>&'"]/g, (character) => {
+    const map = { "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" };
+    return map[character];
+  });
+
+const xml = (inner) =>
   new Response(`<?xml version="1.0" encoding="UTF-8"?><Response>${inner}</Response>`, {
     headers: { "Content-Type": "text/xml" },
   });
+
+const twiml = (inner) => xml(inner);
+
+// Say it, then listen. If they say nothing, the Redirect lands back here as a
+// silent turn instead of dead air.
+const listen = (say, action) =>
+  xml(
+    `<Gather input="speech" speechTimeout="auto" speechModel="phone_call" enhanced="true" language="en-US" action="${escapeXml(action)}" method="POST">` +
+      `<Say voice="${VOICE}">${escapeXml(say)}</Say>` +
+      `</Gather>` +
+      `<Redirect method="POST">${escapeXml(action)}</Redirect>`,
+  );
+
+const speak = (text) => xml(`<Say voice="${VOICE}">${escapeXml(text)}</Say>`);
 
 export const Route = createFileRoute("/api/public-routes/twilio-inbound")({
   server: {
@@ -28,22 +55,76 @@ export const Route = createFileRoute("/api/public-routes/twilio-inbound")({
           if (url) media.push(url);
         }
 
-        await db.entities.Message.create({
-          channel: isVoice ? "voice" : media.length ? "mms" : "sms",
-          direction: "inbound",
-          from_number: params.From ?? "",
-          to_number: params.To ?? "",
-          body: isVoice ? "Incoming call" : String(params.Body ?? "").slice(0, 4000),
-          media,
-          provider_sid: params.MessageSid ?? params.CallSid ?? "",
-          status: "received",
-          handled: false,
-        }).catch(() => null);
-
-        if (isVoice) {
-          return twiml('<Say voice="Polly.Joanna">You have reached the office. A message will follow shortly. Goodbye.</Say>');
+        if (!isVoice) {
+          await db.entities.Message.create({
+            channel: media.length ? "mms" : "sms",
+            direction: "inbound",
+            from_number: params.From ?? "",
+            to_number: params.To ?? "",
+            body: String(params.Body ?? "").slice(0, 4000),
+            media,
+            provider_sid: params.MessageSid ?? "",
+            status: "received",
+            handled: false,
+          }).catch(() => null);
+          return twiml("");
         }
-        return twiml("");
+
+        const callSid = params.CallSid ?? "";
+        const from = params.From ?? "";
+        const to = params.To ?? "";
+        const speech = String(params.SpeechResult ?? "").trim();
+        // Absent on the first request of a call; present on every turn after it.
+        const silent = params.s === undefined ? null : Number(params.s || 0);
+        const origin = new URL(request.url).origin;
+        const next = (value) => `${origin}/api/public-routes/twilio-inbound?s=${value}`;
+
+        // A new call: she answers it herself, and knows who is ringing when she can.
+        if (silent === null) {
+          const caller = await identifyCaller(db, from);
+          await logTurn(db, { callSid, from, to, body: "Incoming call", direction: "inbound" });
+
+          const greeting = caller?.first_name
+            ? `Hey ${caller.first_name}. It's Eden. What's going on?`
+            : "Xtreme Polishing Systems. This is Eden. What can I do for you?";
+
+          await logTurn(db, { callSid, from, to, body: greeting, direction: "outbound" });
+          return listen(greeting, next(0));
+        }
+
+        // They went quiet. Two nudges, then she lets them go politely.
+        if (!speech) {
+          if (silent >= 2) return speak("No worries. Call me back when you've got a minute.");
+          return listen(
+            silent === 0 ? "Sorry, I didn't catch that." : "Still here when you're ready.",
+            next(silent + 1),
+          );
+        }
+
+        const [history, profilePage, caller] = await Promise.all([
+          callHistory(db, callSid),
+          db.entities.AgentProfile.filter({}, { sort: "created_date", limit: 1 }).catch(() => ({ items: [] })),
+          identifyCaller(db, from),
+        ]);
+
+        await logTurn(db, { callSid, from, to, body: speech, direction: "inbound" });
+
+        let reply = "";
+        try {
+          reply = await answerCaller({
+            service: db,
+            speech,
+            name: caller?.first_name,
+            history,
+            profile: profilePage?.items?.[0] ?? null,
+          });
+        } catch {
+          reply = "";
+        }
+
+        const spoken = reply || "Sorry — say that once more?";
+        await logTurn(db, { callSid, from, to, body: spoken, direction: "outbound" });
+        return listen(spoken, next(0));
       },
     },
   },

@@ -6,7 +6,7 @@ import { checkManifest } from "./manifest.js";
 import { admit } from "./admission.js";
 import { assertLease, checkpoint, claim, release } from "./lease.js";
 import { deliver, handoff, reconcile } from "./outbox.js";
-import { enforce } from "./limits.js";
+import { enforce, expire } from "./limits.js";
 import { verifyResult, writeReceipt } from "./verifier.js";
 import { iso, sha256 } from "./hash.js";
 
@@ -56,9 +56,16 @@ export async function runLoop({
 
   const limits = await enforce(store, job_id, { manifest, now: clock(), next_cost_minor, turns_used });
   if (limits.action !== "continue") {
+    // The job's deadline is not a session exit: it ends the work as `expired` so it
+    // cannot be re-claimed, re-released and churned forever as a pending lane.
+    if (limits.reason === "MANIFEST_EXPIRED") {
+      const recorded = await expire(store, job_id, { reason: limits.reason, now: clock() });
+      note("job_expired", { reason: limits.reason, recorded: recorded.expired });
+      return finish({ ran: false, reason: limits.reason, job_id, job_state: "expired" });
+    }
     await release(store, job_id, token, { now: clock(), detail: limits.reason });
     note("stopped_before_effect", { reason: limits.reason });
-    return finish({ ran: false, reason: limits.reason, job_id });
+    return finish({ ran: false, reason: limits.reason, job_id, job_state: "queued" });
   }
 
   const saved = await checkpoint(store, job_id, token, { stage: "claimed", evidence: packet.packet_id, now: clock() });

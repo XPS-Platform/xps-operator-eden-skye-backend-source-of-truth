@@ -11,7 +11,7 @@ import { checkStopControls, holdForOwner, isEligible, reopenCondition } from "./
 import { iso, sha256 } from "./hash.js";
 
 const HELD_STATUSES = ["JOB_PAUSED", "JOB_CANCELLED", "JOB_AWAITING_OWNER"];
-const SETTLED = ["done", "archived_blocked", "awaiting_owner", "cancelled"];
+const SETTLED = ["done", "archived_blocked", "awaiting_owner", "cancelled", "expired"];
 
 async function laneRows(store, lanes) {
   const rows = await store.list("admission");
@@ -66,6 +66,7 @@ export async function runCycle({
       done: rows.filter(({ row }) => row.status === "done" && receipts.some((entry) => entry.job_id === row.job_id && entry.acceptance === "pass")),
       archived: rows.filter(({ row }) => row.status === "archived_blocked"),
       awaiting: rows.filter(({ row }) => row.status === "awaiting_owner"),
+      expired: rows.filter(({ row }) => row.status === "expired"),
       pending: rows.filter(({ row }) => !SETTLED.includes(row.status)),
     };
   };
@@ -79,7 +80,7 @@ export async function runCycle({
       ran: false,
       steps: 0,
       events: (await store.get("cycles", cycleKey))?.events ?? [],
-      acceptance: { status: "stopped", reason: launch.reason, receipt_id: null, completed: 0, archived: 0, awaiting_owner: 0, pending: 0, lanes_total: lanes.length },
+      acceptance: { status: "stopped", reason: launch.reason, receipt_id: null, completed: 0, archived: 0, awaiting_owner: 0, expired: 0, pending: 0, lanes_total: lanes.length },
       lanes: [],
     };
   }
@@ -148,6 +149,13 @@ export async function runCycle({
       continue;
     }
 
+    // A job whose own deadline ran out is `expired`, already recorded by the loop.
+    // It is neither a routine fault to repair nor a session exit to resume.
+    if (result.reason === "MANIFEST_EXPIRED") {
+      await record({ kind: "lane_expired", key: lane.key, job_id: row.job_id, reason: result.reason });
+      continue;
+    }
+
     await record({ kind: "fault", key: lane.key, job_id: row.job_id, reason: result.reason });
     const effect_key = `${row.job_id}:effect`;
 
@@ -182,6 +190,7 @@ export async function runCycle({
     completed: state.done.length,
     archived: state.archived.length,
     awaiting_owner: state.awaiting.length,
+    expired: state.expired.length,
     pending: state.pending.length,
     lanes_total: state.rows.length,
   };
@@ -201,6 +210,7 @@ export async function runCycle({
     acceptance.status = "complete";
     acceptance.receipt_id = receipt_id;
   } else if (state.awaiting.length) acceptance.reason = "OWNER_GATE_OPEN";
+  else if (state.expired.length) acceptance.reason = "LANE_EXPIRED";
   else if (state.archived.length) acceptance.reason = "LANE_ARCHIVED";
   else if (state.pending.length) acceptance.reason = "LANE_PENDING";
   else acceptance.reason = "NO_LANES";

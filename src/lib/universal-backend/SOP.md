@@ -1,9 +1,10 @@
 # XPS sandbox backend — operating SOP
 
-**Version 1.1 · 2026-12-19 · works `xps-sandbox-operations-sop-01`, `xps-timed-sheets-logs-01`**
+**Version 1.2 · 2026-12-19 · works `xps-sandbox-operations-sop-01`, `xps-timed-sheets-logs-01`, `xps-sandbox-mode-persistent-work-01`**
 Applies to branch `xps-universal-backend-private` (`b44/6b267d73ff98047b0d7a64e9`).
-Base revision `efccb046a62a94e4cc1cf0adde8231e9a0f06731`; §12 (Sheets projection)
-added by work `xps-timed-sheets-logs-01` on the same branch.
+Base revision `ff506b9d413648e38a6e19ab3f6de6ff2913035b`; §13 (work vs session) added by
+work `xps-sandbox-mode-persistent-work-01`, which also changed the release bookkeeping
+(§3 S8) and the expiry state. Detail and audit: [`SANDBOX-MODE.md`](./SANDBOX-MODE.md).
 Owner: Jeremy. Writer of this document: one (the Builder turn that produced it).
 
 This is the operating procedure for the 00–07 reference loop and the governance
@@ -34,6 +35,7 @@ authorised to spend, publish, grant or send externally.
 |---|---|---|
 | Manifest, packet, admission, lease, outbox, limits, verifier, loop | **Local, tested** | `manifest.js` … `loop.js` |
 | Governance, repair, cycle | **Local, tested** | `governance.js`, `repair.js`, `cycle.js` |
+| Session (disposable window over a job) | **Local, tested** | `session.js`, §13 |
 | Durable store | **Local fixture only** | `test/fixtures/local-store.js` (JSON file) |
 | Scheduler wake, worker process, queue runner | **Absent** | — |
 | Hosted entity / JobRecord / JobReceipt binding | **Absent** | — |
@@ -52,9 +54,11 @@ authorised to spend, publish, grant or send externally.
   generated: `job_<sha256(tenant:operation:key)[0..32]>`. The same key always yields
   the same job, before and after a restart.
 - **Lane states:** `queued` → `claimed` → `done`, plus `awaiting_owner`,
-  `archived_blocked`, `paused`, `cancelled`. Only `queued`, or `claimed` with an
-  expired lease, is pickable.
-- **Five collections:** `admission`, `outbox`, `effects`, `receipts`, `cycles`.
+  `archived_blocked`, `paused`, `cancelled`, `expired`. Only `queued`, or `claimed`
+  with an expired lease, is pickable. A session ending returns the lane to `queued`;
+  only the manifest's own deadline writes `expired` (§13).
+- **Six collections:** `admission`, `outbox`, `effects`, `receipts`, `cycles`,
+  `sessions`.
 - **A step** is one bounded pass of `runLoop` for one lane. **The cycle** is the loop
   that picks the next eligible lane and decides what to do with the result.
 - **Nothing waits for a person except an owner-only gate.**
@@ -77,7 +81,7 @@ or reopens it.
 | S5 | Lane flagged `requires_owner` | `holdForOwner` (gate must be one of `publish`, `spend`, `grant`, `external_send`) | `status: awaiting_owner`, `owner_gate`, `reopen_condition`, lease cleared | `awaiting_owner` — **not pickable by any path** | Reopen: `reopen:<operation>:owner_gate_<gate>#<sha256[0..16]>` |
 | S6 | Cycle loop | `isEligible` over admission rows in store order | `cycles.events: step` with lane key and job id | Step begins | No eligible lane → S19 |
 | S7 | Eligible lane | `claim` — compare-and-set on `lease_token` + `lease_expires_at <= now`, token +1 | `status: claimed`, `lease_owner`, `lease_token`, `lease_expires_at` (default +30 000 ms), `attempts + 1` | `claimed` | `LEASE_HELD_BY_<owner>`, `CLAIM_RACED`, `JOB_AWAITING_OWNER`, `JOB_<STATUS>` |
-| S8 | Claimed lane + manifest | `enforce` — re-checks status then manifest with spend/turn inputs | `stopped_before_effect` event, lease released | `queued` | `JOB_PAUSED`, `JOB_CANCELLED`, `MANIFEST_EXPIRED`, `SPEND_CAP_REACHED`, `TURN_CAP_REACHED` |
+| S8 | Claimed lane + manifest | `enforce` — re-checks status then manifest with spend/turn inputs | `stopped_before_effect` event, lease released (`last_exit_at`); an expired manifest instead records `job_expired` | `queued` — or `expired` when the manifest's own deadline passed | `JOB_PAUSED`, `JOB_CANCELLED`, `JOB_EXPIRED`, `MANIFEST_EXPIRED`, `SPEND_CAP_REACHED`, `TURN_CAP_REACHED` |
 | S9 | Live lease | `checkpoint` under the lease | `admission.checkpoint = {stage, evidence, at, lease_token}` | `claimed`, checkpointed | `LEASE_EXPIRED`, `LEASE_SUPERSEDED`, `CHECKPOINT_RACED` |
 | S10 | Checkpoint saved | `assertLease` again, immediately before the effect | `lease_lost_before_effect` event | Stop before any effect | `LEASE_EXPIRED`, `LEASE_SUPERSEDED` |
 | S11 | Fenced lease | `handoff` → `insertIfAbsent(outbox, "<job>:effect")` | Outbox row: `correlation_id` (packet id), `payload`, `state: pending` | Handed off | Idempotent: an existing row is reused, never duplicated |
@@ -390,7 +394,32 @@ No spreadsheet id, no Google credential, no OAuth grant, no live write, and no a
 Production or scheduler change was made for this projection. It is code and tests on
 this private branch only.
 
-## 13. Change control for this document
+## 13. Work versus session
+
+The work and the execution window are different objects, and only one of them can end
+the job. Full audit and model: [`SANDBOX-MODE.md`](./SANDBOX-MODE.md).
+
+|  | **Work** | **Session** |
+|---|---|---|
+| Identity | `job_id`, stable for `tenant:operation:key` | `session_id`, per job + owner + start |
+| Row | `admission` | `sessions` |
+| Bounded by | manifest: scope, spend cap, turn cap, `expires_at` | wall clock + step cap |
+| Ends when | accepted receipt, expiry, cancel, archive, pause, owner gate | cap, step done, worker exit, crash |
+| May write | `done`, `expired`, `cancelled`, `archived_blocked`, `paused`, `awaiting_owner` | `sessions.outcome` (`exited`/`expired`/`failed`), and a release back to `queued` |
+| Never | be re-admitted under the same key with a changed packet | mark the job done, cancelled or expired; extend the manifest; widen scope; reset spend or turn caps |
+
+**Five bounds, and what each may stop:** the job deadline (`manifest.expires_at`), the
+turn cap and the spend cap stop the **work**; the session cap (`session.deadline_ms`,
+`session.max_steps`) stops only the **window**; the lease (`lease_expires_at`) stops
+only the **writer**. A session that runs out closes with `SESSION_EXPIRED` or
+`SESSION_STEPS_EXHAUSTED`, the job stays `queued`, and the next valid wake continues it.
+
+**Resume:** read the work (`resumeJob`) → fence the stale writer (the next `claim`
+increments `lease_token`) → reconcile an `unknown` effect by reading it back → run one
+bounded step through `runLoop` → write `done` only on an observed effect and an
+accepted receipt. `done` never comes from a session ending, a wake, or a timeout.
+
+## 14. Change control for this document
 
 Bump the version and the revision line whenever the step table, a reason code, a bound
 (lease, repair ceiling, step ceiling) or a test count changes. Never cite a result that

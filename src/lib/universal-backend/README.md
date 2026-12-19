@@ -11,6 +11,9 @@ covering routine recovery, stop and reopen conditions, and rollback.
 Costs: [`COST-REGISTER.md`](./COST-REGISTER.md) — versioned, one row per deduplicated
 provider receipt, credits / USD / compute kept apart, and explicitly not a project total.
 
+Sandbox mode: [`SANDBOX-MODE.md`](./SANDBOX-MODE.md) — the audit and the WORK/SESSION
+model, on in the local fixture only, with the hosted bindings still missing named.
+
 ## What is here
 
 | Boundary | File | Guarantee it demonstrates |
@@ -27,6 +30,7 @@ provider receipt, credits / USD / compute kept apart, and explicitly not a proje
 | repair | `repair.js` | one authorized reversible repair per lane, with the inverse recorded, never undoing an effect that landed |
 | cycle | `cycle.js` | continuous checkpointed "pick next eligible step" cycle; routine faults healed without a human; acceptance only when every lane is accepted |
 | projection | `sheets-projection.js` | disabled-by-default Sheets log projection; ledger stays authoritative; one row per stable event; an outage only lags reporting (see `SOP.md` §12) |
+| sandbox mode | `session.js` | WORK vs SESSION: a disposable window (wall clock + step cap) over a durable job; a session ending leaves the work resumable, never done or cancelled (see `SANDBOX-MODE.md`) |
 
 ## Routine operation needs no human
 

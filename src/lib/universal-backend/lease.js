@@ -65,7 +65,9 @@ export async function release(store, jobId, leaseToken, { now = Date.now(), stat
     "admission",
     row._key,
     (current) => current.lease_token === leaseToken,
-    { status, lease_owner: "", lease_expires_at: 0, finished_at: iso(now), detail },
+    // A release ends a session, not the job: `finished_at` stays reserved for the
+    // states that actually end the work (done, cancelled, expired, archived).
+    { status, lease_owner: "", lease_expires_at: 0, last_exit_at: iso(now), last_exit_status: status, detail },
   );
   return result.updated ? { released: true } : { released: false, reason: "LEASE_SUPERSEDED" };
 }

@@ -53,7 +53,7 @@ export async function holdForOwner(store, jobId, { gate, now = Date.now() } = {}
   if (!OWNER_GATES.includes(String(gate))) return { held: false, reason: "OWNER_GATE_UNKNOWN" };
   const row = await store.findOne("admission", (entry) => entry.job_id === jobId);
   if (!row) return { held: false, reason: "NO_SUCH_JOB" };
-  if (["done", "cancelled", "archived_blocked", "awaiting_owner"].includes(row.status)) {
+  if (["done", "cancelled", "expired", "archived_blocked", "awaiting_owner"].includes(row.status)) {
     return {
       held: false,
       reason: `JOB_${String(row.status).toUpperCase()}`,

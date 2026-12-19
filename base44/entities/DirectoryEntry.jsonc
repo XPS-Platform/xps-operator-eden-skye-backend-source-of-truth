@@ -1,0 +1,68 @@
+{
+  "name": "DirectoryEntry",
+  "type": "object",
+  "description": "One row of the company phone directory: a person or a store location, with every address and number on file.",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Person's name, or the store location"
+    },
+    "emails": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Every email address on the row"
+    },
+    "ext": {
+      "type": "string",
+      "description": "Extension, or the range used by a store"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "group": {
+      "type": "string",
+      "enum": [
+        "corporate",
+        "warehouse",
+        "store"
+      ],
+      "enumColors": [
+        "blue",
+        "yellow",
+        "green"
+      ],
+      "default": "corporate",
+      "description": "Which part of the company the row belongs to"
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

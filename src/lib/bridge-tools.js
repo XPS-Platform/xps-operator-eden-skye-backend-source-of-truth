@@ -438,6 +438,25 @@ export const BRIDGE_TOOLS = [
       required: [],
     },
   },
+  {
+    name: "lookup_directory",
+    kind: "read",
+    description:
+      "Search the company phone directory by name, email, extension, phone number or store location. Returns every address and number on file. Use this before you ever say you do not know who someone is or how to reach them.",
+    parameters: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "A name, email, extension, phone number or city" },
+        group: {
+          type: "string",
+          enum: ["corporate", "warehouse", "store"],
+          description: "Narrow to one part of the company",
+        },
+        limit: { type: "integer", description: "How many rows, 1-30. Defaults to 10." },
+      },
+      required: [],
+    },
+  },
 ];
 
 export const BRIDGE_TOOL_NAMES = BRIDGE_TOOLS.map((tool) => tool.name);

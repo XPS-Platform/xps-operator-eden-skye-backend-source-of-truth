@@ -631,6 +631,45 @@ export async function runBridgeTool({ db, tool, args = {} }) {
     }
   }
 
+  if (tool === "lookup_directory") {
+    const query = str(args.query ?? args.name ?? args.q, 120).toLowerCase();
+    const group = str(args.group, 20).toLowerCase();
+    const limit = clamp(args.limit, 10, 1, 30);
+    const wantedDigits = query.replace(/\D/g, "");
+
+    const page = await db.entities.DirectoryEntry.filter({}, { sort: "name", limit: 200 });
+    let rows = page.items ?? [];
+    if (group) rows = rows.filter((entry) => (entry.group || "").toLowerCase() === group);
+    if (query) {
+      rows = rows.filter((entry) => {
+        const text = `${entry.name} ${(entry.emails ?? []).join(" ")}`.toLowerCase();
+        if (text.includes(query)) return true;
+        // Extensions are matched whole, so "227" finds Chris and not store ext 3227/3228.
+        const exts = String(entry.ext || "").split("/").map((value) => value.trim());
+        if (exts.includes(query) || (wantedDigits.length >= 3 && exts.includes(wantedDigits))) return true;
+        // Numbers arrive with dashes, dots and country codes, so compare digits too —
+        // only on a real fragment, so a short extension never matches inside a phone number.
+        return wantedDigits.length >= 7 && String(entry.phone || "").replace(/\D/g, "").includes(wantedDigits);
+      });
+    }
+
+    const found = rows.slice(0, limit);
+    return finish(
+      "success",
+      `Found ${found.length} directory row${found.length === 1 ? "" : "s"}${query ? ` for “${query}”` : ""}`,
+      {
+        count: found.length,
+        entries: found.map((entry) => ({
+          name: entry.name,
+          emails: entry.emails ?? [],
+          ext: entry.ext || "",
+          phone: entry.phone || "",
+          group: entry.group || "",
+        })),
+      },
+    );
+  }
+
   if (tool === "drive_folder") {
     const folderId = str(profile?.drive_folder_id, 120);
     if (!folderId) return finish("failed", "Her Drive folder is not set on her profile yet", null);

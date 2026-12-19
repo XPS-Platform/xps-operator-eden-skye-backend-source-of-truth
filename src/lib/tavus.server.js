@@ -18,6 +18,31 @@ export const matchesBridgeSecret = (value) => {
   return Boolean(expected && value && safeEqual(value, expected));
 };
 
+// Tavus signs a callback with an HMAC-SHA256 of the exact body bytes, in the
+// X-Tavus-Signature header, using the callback_secret saved on the persona.
+export async function verifyTavusSignature(rawBody, signature) {
+  const secret = bridgeSecret();
+  if (!secret || !signature) return false;
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const digest = await crypto.subtle.sign("HMAC", key, encoder.encode(rawBody));
+  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return safeEqual(hex, signature.toLowerCase());
+}
+
+// Tavus conversation ids are unguessable, so a callback naming a real conversation
+// is the caller proving itself even when no signing secret has been set yet.
+export async function conversationIsReal(conversationId) {
+  const key = tavusApiKey();
+  if (!key || !conversationId) return false;
+  const response = await fetch(`https://tavusapi.com/v2/conversations/${encodeURIComponent(conversationId)}`, {
+    headers: { "x-api-key": key },
+  });
+  if (!response.ok) return false;
+  const json = await response.json().catch(() => ({}));
+  return Boolean(json?.conversation_id);
+}
+
 // Tavus sends the shared passphrase either as x-bridge-secret or as a bearer token.
 // Returning null makes verifyCaller answer 401.
 export async function verifyBridgeRequest({ request }) {

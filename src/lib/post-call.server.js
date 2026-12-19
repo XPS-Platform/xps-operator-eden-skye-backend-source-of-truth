@@ -101,6 +101,14 @@ const buildPrompt = (call) =>
 export async function runFollowUp(db, call) {
   if (!call.transcript.trim()) return { ok: false, error: "The call arrived with no transcript." };
 
+  // Tavus may deliver the same call twice; one follow-up per call, never two drafts.
+  if (call.call_id) {
+    const recent = await db.entities.AgentAction.filter({ tool: "post_call_follow_up" }, { sort: "-created_date", limit: 25 });
+    if ((recent.items ?? []).some((row) => String(row.detail ?? "").includes(call.call_id))) {
+      return { ok: true, call_id: call.call_id, duplicate: true };
+    }
+  }
+
   const analysis = await db.integrations.Core.InvokeLLM({
     prompt: buildPrompt(call),
     response_json_schema: ANALYSIS_SCHEMA,

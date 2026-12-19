@@ -15,7 +15,10 @@ export default function BackendCheckRow({ check }) {
       <span className="font-mono text-[11px] text-muted-foreground">{check.id}</span>
       <span className="text-[12.5px] leading-snug text-foreground">{check.label}</span>
       <div className="col-start-2 md:col-start-auto">
-        <p className="text-[11px] leading-snug text-muted-foreground">{check.reason}</p>
+        <p className="text-[11px] leading-snug text-muted-foreground">
+          {check.reason}
+          {check.notes?.length ? ` · ${check.notes.join(" · ")}` : ""}
+        </p>
         {check.receipt_id ? (
           <code className="font-mono text-[10px] text-muted-foreground">{check.receipt_id}</code>
         ) : null}

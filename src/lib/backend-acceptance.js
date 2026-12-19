@@ -20,6 +20,7 @@ export function evaluateBackend(receipts, { requiredScope = REQUIRED_SCOPE, requ
     status: "unverified",
     receipt_id: null,
     reason: "No receipt bound",
+    notes: [],
     at: null,
   }));
   const byId = new Map(checks.map((check) => [check.id, check]));
@@ -31,7 +32,7 @@ export function evaluateBackend(receipts, { requiredScope = REQUIRED_SCOPE, requ
 
     // The same receipt id is the same evidence: it can never advance a check twice.
     if (receipt.receipt_id && seen.has(receipt.receipt_id)) {
-      if (target.status === "verified") target.reason = `${target.reason} · duplicate receipt ignored`;
+      target.notes.push("duplicate receipt ignored");
       continue;
     }
     if (receipt.receipt_id) seen.add(receipt.receipt_id);
@@ -44,6 +45,7 @@ export function evaluateBackend(receipts, { requiredScope = REQUIRED_SCOPE, requ
     };
 
     if (receipt.fixture) {
+      target.notes.push("fixture ignored");
       reject("unverified", "Fixture — fixtures never count");
       continue;
     }

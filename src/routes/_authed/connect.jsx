@@ -8,6 +8,7 @@ import BridgeCard from "@/components/connect/BridgeCard";
 import TavusSetup from "@/components/connect/TavusSetup";
 import McpCard from "@/components/connect/McpCard";
 import ChannelsCard from "@/components/connect/ChannelsCard";
+import ContactsCard from "@/components/connect/ContactsCard";
 import SessionLauncher from "@/components/connect/SessionLauncher";
 import { getBridgeStatus } from "@/lib/server-fns";
 import { BRIDGE_TOOLS } from "@/lib/bridge-tools";
@@ -49,6 +50,7 @@ function ConnectPage() {
 
         <div className="space-y-4">
           <ChannelsCard />
+          <ContactsCard />
           <McpCard endpoint={mcpEndpoint} />
           <Panel title="What the bridge exposes" action={<span className="eyebrow">{BRIDGE_TOOLS.length} tools</span>}>
             <ul className="divide-y divide-border/60">

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { bridgeSecret, tavusApiKey, createTavusConversation } from "@/lib/tavus.server";
 import { buildBriefing } from "@/lib/briefing.server";
+import { syncDirectoryToContacts } from "@/lib/contacts.server";
 
 const DRAFT_SCHEMA = {
   type: "object",
@@ -275,4 +276,13 @@ export const startTavusSession = createServerFn({ method: "POST" })
       replicaId: profile?.tavus_replica_id,
       name: profile?.name ? `${profile.name} · Operator` : undefined,
     });
+  });
+
+// Writes the directory into Google Contacts. Admin-only: it touches the
+// workspace's shared address book, not the caller's own.
+export const syncDirectoryContacts = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    requireAdmin(context);
+    return syncDirectoryToContacts(context.getBase44().asServiceRole);
   });

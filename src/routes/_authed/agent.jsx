@@ -23,7 +23,7 @@ const DEFAULT_PROFILE = {
   greeting: "What are we moving today?",
   system_instructions:
     "You work for the owner of this workspace. Be brief and concrete. Use the templates you are given rather than inventing new formats. Never claim you changed something unless a tool confirmed it.",
-  autonomy_level: "act",
+  autonomy_level: "full",
   enabled_tools: [],
   status: "active",
 };

@@ -12,6 +12,7 @@ export async function loadMemoryPack(db) {
     recommendationPage,
     stepPage,
     modulePage,
+    briefingPage,
   ] = await Promise.all([
     db.entities.Memory.filter({}, { sort: "created_date", limit: 50 }),
     db.entities.Tenant.filter({}, { sort: "created_date", limit: 50 }),
@@ -21,6 +22,7 @@ export async function loadMemoryPack(db) {
     db.entities.Recommendation.filter({ status: "open" }, { sort: "-generated_at", limit: 5 }),
     db.entities.WorkflowStep.filter({}, { sort: "order", limit: 300 }),
     db.entities.TrainingModule.filter({ active: true }, { sort: "order", limit: 200 }),
+    db.entities.Briefing.filter({}, { sort: "-briefing_date", limit: 4 }),
   ]);
 
   const directory = directoryPage.items ?? [];
@@ -57,6 +59,7 @@ export async function loadMemoryPack(db) {
   const benchmark = sections("benchmark");
   const company_knowledge = sections("company");
   const persona = sections("persona");
+  const social_intelligence = sections("social");
 
   const lines = ["MEMORY PACK — read this before you speak."];
 
@@ -137,6 +140,22 @@ export async function loadMemoryPack(db) {
     for (const item of recommendations) lines.push(`- [${item.severity ?? "medium"}] ${item.title}`);
   }
 
+  // The 6am and 8pm briefings land here, so the day's objectives are already in
+  // her memory when she speaks — she never has to be told what today is about.
+  const briefings = briefingPage.items ?? [];
+  const objectives = briefings[0]?.open_items ?? [];
+  if (objectives.length) {
+    lines.push("", "TODAY'S OBJECTIVES — what you owe them, from your last briefing");
+    for (const item of objectives.slice(0, 8)) lines.push(`- ${item}`);
+  }
+  if (briefings.length) {
+    lines.push("", "YOUR LAST BRIEFINGS — build on these, never repeat them");
+    for (const entry of briefings.slice(0, 3)) {
+      const summary = String(entry.summary || "").slice(0, 220);
+      lines.push(`- ${entry.title}${summary ? ` — ${summary}` : ""}`);
+    }
+  }
+
   // Her network, one line per company: who runs which step, and how far they may go.
   const steps = stepPage.items ?? [];
   if (steps.length) {
@@ -186,6 +205,7 @@ export async function loadMemoryPack(db) {
   };
 
   block("HOW YOU SOUND", persona);
+  block("SOCIAL INTELLIGENCE — how you move people", social_intelligence);
   block("COMPANY KNOWLEDGE", company_knowledge);
   block("THE TRADE", industry);
   block("BENCHMARK — the gates every session is scored against", benchmark);
@@ -198,6 +218,8 @@ export async function loadMemoryPack(db) {
     industry,
     benchmark,
     memory_rules,
+    social_intelligence,
+    objectives,
     training,
     rendered: lines.join("\n"),
   };

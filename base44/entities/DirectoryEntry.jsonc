@@ -7,6 +7,10 @@
       "type": "string",
       "description": "Person's name, or the store location"
     },
+    "role": {
+      "type": "string",
+      "description": "Their job or trade, e.g. Outside sales, Installer, Contractor \u2014 flooring"
+    },
     "emails": {
       "type": "array",
       "items": {
@@ -26,12 +30,14 @@
       "enum": [
         "corporate",
         "warehouse",
-        "store"
+        "store",
+        "contractor"
       ],
       "enumColors": [
         "blue",
         "yellow",
-        "green"
+        "green",
+        "pink"
       ],
       "default": "corporate",
       "description": "Which part of the company the row belongs to"

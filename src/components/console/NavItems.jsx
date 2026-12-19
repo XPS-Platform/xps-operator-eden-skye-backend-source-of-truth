@@ -15,7 +15,9 @@ import {
   Network as NetworkIcon,
   Phone,
   Plug,
+  ShieldAlert,
   SlidersHorizontal,
+  Users,
   Workflow,
 } from "lucide-react";
 
@@ -26,6 +28,8 @@ export const NAV_ITEMS = [
   { to: "/voice-control", label: "Voice control", icon: SlidersHorizontal },
   { to: "/briefing", label: "Briefing", icon: Compass },
   { to: "/network", label: "Network", icon: NetworkIcon },
+  { to: "/audit", label: "Audit", icon: ShieldAlert },
+  { to: "/people", label: "People", icon: Users },
   { to: "/standard", label: "Standard", icon: Gauge },
   { to: "/rollout", label: "Rollout", icon: ListChecks },
   { to: "/templates", label: "Templates", icon: Layers },

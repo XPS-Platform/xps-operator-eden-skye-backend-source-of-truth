@@ -147,8 +147,15 @@ export async function runDailyAudit(db) {
 
   if (fresh.length) await db.entities.Recommendation.bulkCreate(fresh);
 
+  // Twice a day now, so each run names its own slot instead of filing two
+  // identical "daily audit" rows.
+  const hourET = Number(
+    new Date(generatedAt).toLocaleString("en-US", { timeZone: "America/New_York", hour: "2-digit", hour12: false }),
+  );
+  const slot = hourET < 12 ? "Morning" : "Evening";
+
   const briefing = await saveBriefingRecord(db, {
-    title: `Daily audit — ${generatedAt.slice(0, 10)}`,
+    title: `${slot} audit — ${generatedAt.slice(0, 10)}`,
     summary: String(draft?.summary ?? "Audit complete.").slice(0, 2000),
     body: `${evidence}\n\nRECOMMENDATIONS\n${fresh.map((item) => `- ${item.title}`).join("\n") || "- none new"}`,
     kind: "daily",

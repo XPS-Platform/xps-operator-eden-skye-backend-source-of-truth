@@ -1,5 +1,5 @@
 {
-  "description": "Pulls the calendar into her memory, keeps the directory and Google Contacts in step in both directions, then runs the daily audit that files recommendations. This is the Base44 schedule that replaces the Vercel crons for this work.",
+  "description": "Runs at 6am and 8pm Eastern: pulls the calendar into her memory, keeps the directory and Google Contacts in step in both directions, then runs the audit that files recommendations and a briefing she reads before she speaks. This is the Base44 schedule that replaces the Vercel crons for this work.",
   "definition": {
     "document": {
       "dsl": "1.0.0",
@@ -48,8 +48,8 @@
           },
           "then": "end",
           "x-base44": {
-            "title": "Run the daily audit",
-            "description": "Gaps, risks and recommendations"
+            "title": "Run the audit and file the briefing",
+            "description": "Gaps, risks, recommendations, and the briefing she reads next"
           }
         }
       }
@@ -62,7 +62,7 @@
       "trigger_type": "scheduled",
       "events": [],
       "schedule_mode": "recurring",
-      "cron_expression": "15 6 * * *",
+      "cron_expression": "0 6,20 * * *",
       "one_time_date": null,
       "timezone": "America/New_York",
       "interval_value": null,

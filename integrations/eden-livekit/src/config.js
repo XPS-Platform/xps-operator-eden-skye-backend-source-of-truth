@@ -10,9 +10,11 @@ export const defaults = Object.freeze({
 
 export function loadConfig(env = process.env) {
   const defaultHost = !env.EDEN_ADMISSION_MODULE;
+  const voiceOnly = env.EDEN_VOICE_ONLY === 'true';
   const palId = env.EDEN_TAVUS_PAL_ID?.trim() || defaults.palId;
   const required = ['LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET', 'OPENAI_API_KEY',
-    'TAVUS_API_KEY', 'EDEN_ADMISSION_PUBLIC_KEY'];
+    'EDEN_ADMISSION_PUBLIC_KEY'];
+  if (!voiceOnly) required.push('TAVUS_API_KEY');
   if (defaultHost || env.EDEN_ADMISSION_MODULE?.replaceAll('\\', '/').endsWith('/base44-adapter.js')) required.push('EDEN_HOST_TOKEN');
   const missing = required.filter((name) => !env[name]?.trim());
   const duration = Number(env.EDEN_MAX_SESSION_SECONDS || defaults.maxSessionSeconds);
@@ -36,7 +38,8 @@ export function loadConfig(env = process.env) {
   }
   return Object.freeze({
     ...defaults,
-    maxSessionSeconds: duration,
+    voiceOnly,
+    maxSessionSeconds: voiceOnly ? Math.min(duration, 120) : duration,
     faceId: env.TAVUS_FACE_ID || defaults.faceId,
     // An explicit selected ID also prevents the SDK's legacy environment aliases from overriding stock.
     palId,

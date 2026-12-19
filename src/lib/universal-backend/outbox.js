@@ -25,6 +25,8 @@ export async function deliver(store, effectKey, transport, { now = Date.now() } 
   if (!row) return { delivered: false, reason: "NO_HANDOFF" };
   if (row.state === "delivered") return { delivered: true, duplicate: true, reply_id: row.provider_reply_id };
   if (row.state === "unknown") return { delivered: false, reason: "RECONCILE_REQUIRED" };
+  // A definitive rejection is neither unknown nor retryable as-is: it needs a repair.
+  if (row.state === "rejected") return { delivered: false, reason: "REPAIR_REQUIRED" };
 
   const attempts = row.attempts + 1;
   await store.updateIf("outbox", effectKey, (current) => current.attempts === row.attempts, { attempts, state: "in_flight" });
@@ -37,12 +39,14 @@ export async function deliver(store, effectKey, transport, { now = Date.now() } 
     });
     return { delivered: true, duplicate: false, reply_id: String(reply?.reply_id ?? "") };
   } catch (error) {
+    const detail = String(error?.message ?? "DELIVERY_UNKNOWN").slice(0, 200);
+    // A transport that says "rejected" proves nothing landed; anything else is doubt.
+    if (error?.definitive === true) {
+      await store.updateIf("outbox", effectKey, () => true, { state: "rejected", error: detail, rejected_at: iso(now) });
+      return { delivered: false, rejected: true, reason: "REPAIR_REQUIRED" };
+    }
     // The effect may or may not have landed. Record the doubt; do not guess.
-    await store.updateIf("outbox", effectKey, () => true, {
-      state: "unknown",
-      error: String(error?.message ?? "DELIVERY_UNKNOWN").slice(0, 200),
-      unknown_at: iso(now),
-    });
+    await store.updateIf("outbox", effectKey, () => true, { state: "unknown", error: detail, unknown_at: iso(now) });
     return { delivered: false, unknown: true, reason: "DELIVERY_UNKNOWN" };
   }
 }

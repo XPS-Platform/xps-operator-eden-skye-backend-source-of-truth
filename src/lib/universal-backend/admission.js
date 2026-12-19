@@ -9,6 +9,11 @@ export const ADMISSION_VERSION = "ub.admission/1";
 
 export const admissionKey = (tenant, operation, key) => `${tenant}:${operation}:${key}`;
 
+// Stable for the life of the key: the same lane always resolves to the same job,
+// whether it is admitted now or recovered after a restart.
+export const jobIdFor = async (tenant, operation, key) =>
+  `job_${(await sha256(admissionKey(tenant, operation, key))).slice(0, 32)}`;
+
 const deny = (reason, extra = {}) => ({ admitted: false, denied: true, reason, ...extra });
 
 export async function admit(store, { tenant, operation, key, packet, manifest, now = Date.now() }) {
@@ -24,7 +29,7 @@ export async function admit(store, { tenant, operation, key, packet, manifest, n
   if (packet.manifest_id !== manifest.manifest_id) return deny("MANIFEST_MISMATCH");
 
   const idKey = admissionKey(tenant, operation, key);
-  const job_id = `job_${(await sha256(idKey)).slice(0, 32)}`;
+  const job_id = await jobIdFor(tenant, operation, key);
   const row = {
     schema_version: ADMISSION_VERSION,
     job_id,

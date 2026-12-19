@@ -23,6 +23,7 @@ covering routine recovery, stop and reopen conditions, and rollback.
 | governance | `governance.js` | immutable stop controls, lane eligibility, owner-only gates, deterministic reopen conditions |
 | repair | `repair.js` | one authorized reversible repair per lane, with the inverse recorded, never undoing an effect that landed |
 | cycle | `cycle.js` | continuous checkpointed "pick next eligible step" cycle; routine faults healed without a human; acceptance only when every lane is accepted |
+| projection | `sheets-projection.js` | disabled-by-default Sheets log projection; ledger stays authoritative; one row per stable event; an outage only lags reporting (see `SOP.md` §12) |
 
 ## Routine operation needs no human
 

@@ -1,8 +1,9 @@
 # XPS sandbox backend — operating SOP
 
-**Version 1.0 · 2026-12-19 · work `xps-sandbox-operations-sop-01`**
-Applies to branch `xps-universal-backend-private` (`b44/6b267d73ff98047b0d7a64e9`),
-revision `efccb046a62a94e4cc1cf0adde8231e9a0f06731`.
+**Version 1.1 · 2026-12-19 · works `xps-sandbox-operations-sop-01`, `xps-timed-sheets-logs-01`**
+Applies to branch `xps-universal-backend-private` (`b44/6b267d73ff98047b0d7a64e9`).
+Base revision `efccb046a62a94e4cc1cf0adde8231e9a0f06731`; §12 (Sheets projection)
+added by work `xps-timed-sheets-logs-01` on the same branch.
 Owner: Jeremy. Writer of this document: one (the Builder turn that produced it).
 
 This is the operating procedure for the 00–07 reference loop and the governance
@@ -33,6 +34,7 @@ authorised to spend, publish, grant or send externally.
 | Scheduler wake, worker process, queue runner | **Absent** | — |
 | Hosted entity / JobRecord / JobReceipt binding | **Absent** | — |
 | Real transport (provider, HTTP, deploy) | **Absent** — fixture transport | tests |
+| Google Sheets log projection | **Local, tested, disabled by default** — no destination, no credentials, no live sheet | `sheets-projection.js`, §12 |
 | Independent verifier as a separate authenticated principal | **Absent** — interface with explicit state | `verifier.js` |
 | Model calls, spend, credentials, billing | **Absent** | — |
 
@@ -219,6 +221,10 @@ same deadline.
 queue consumer, no hosted store. No lane advances, no receipt is written, no repair is
 attempted. Nothing runs unattended between turns.
 
+**Projection stops too.** No spreadsheet id and no transport are configured, so no row
+is written to any sheet after the chat closes. The only thing that would write one is a
+later explicit call to `projectEvents` with a destination and a transport.
+
 **Does not stop, and is not lost.** The code, the SOP and the tests are on the branch
 and reproduce offline with the commands below. The local fixture persists only when a
 test writes a file path, and that file lives on the machine that ran it.
@@ -278,7 +284,109 @@ Durations vary a little per machine; counts and verdicts are what the tests asse
 
 ---
 
-## 12. Change control for this document
+## 12. Google Sheets log projection (disabled by default)
+
+**Status: implemented and tested locally, not bound.** No spreadsheet id, no
+credentials, no live sheet, no network call, and nothing in the app imports it.
+
+The XPS bid/knowledge index that exists in this workspace is **not** a log destination
+and is not referenced anywhere in this adapter; it was never verified as one. The
+adapter ships with an empty `spreadsheet_id`, which it refuses as `NO_DESTINATION`.
+
+### 12.1 What it is, and what it can never do
+
+A projection of the ledger, never a second record of it. One row per stable
+`event_id`. Pull-based: the caller passes the events it already holds, so there is no
+queue, no timer and no scheduler, and the module imports nothing from `lease.js`,
+`limits.js` or `cycle.js`.
+
+A Sheets outage therefore **lags reporting only**. It cannot pause, resume, authorise,
+advance or complete sandbox work, and it never throws into the caller.
+
+### 12.2 Exact configuration
+
+| Setting | Default | Required to enable |
+|---|---|---|
+| `enabled` | `false` | must be exactly `true` |
+| `spreadsheet_id` | `""` | the id the owners have named as the **log** destination; empty → `NO_DESTINATION` |
+| `sheet_name` | `sandbox_log` | tab name |
+| `batch_size` | `25` | rows per append |
+| `transport` | `null` | object with `appendRows({sheet_name, columns, rows})` and `readRows({sheet_name})`; credentials stay outside this repo |
+| `clock` | `() => Date.now()` | every attempt time is observed from it, never assumed |
+
+Enabling requires all four: `enabled: true`, a named spreadsheet id, a transport
+holding real credentials, and an explicit owner go-ahead. Until then every call
+returns `disabled` or `refused` and writes nothing.
+
+### 12.3 Exact row (column order is fixed)
+
+| # | Column | Meaning |
+|---|---|---|
+| 1 | `event_id` | stable id, `evt_…`; the uniqueness key of the row |
+| 2 | `work_id` | the work this event belongs to |
+| 3 | `step` | the step label |
+| 4 | `status` | the step status |
+| 5 | `result` | redacted, ≤200 chars, single line |
+| 6 | `evidence_ref` | an id (`job_`/`pkt_`/`rcpt_`/`man_`/`acc_`/`eff_`/`evt_`/`batch_`) or a `reopen:` condition; anything else → `[redacted]` |
+| 7 | `event_started_utc` | the producer's clock observation, copied verbatim |
+| 8 | `event_finished_utc` | the producer's clock observation, copied verbatim |
+| 9 | `elapsed_ms` | `finished − started`, both parsed; never estimated |
+| 10 | `first_attempt_at_utc` | first delivery attempt, kept across retries |
+| 11 | `exported_at_utc` | the attempt that succeeded |
+| 12 | `exported_at_eastern` | the same instant in `America/New_York`, DST applied |
+| 13 | `delivery_attempts` | how many attempts this event has taken |
+| 14 | `projection_version` | `ub.sheets/1` |
+
+Columns 7–9 are the **original event time** and never move. Columns 10–11 are the
+**attempt time**; a retry is visible as a later `exported_at_utc` with the original
+times unchanged. Nothing is filled in when a time is missing: the event is refused
+with `MISSING_EVENT_START`, `MISSING_EVENT_FINISH` or `NEGATIVE_ELAPSED`.
+
+### 12.4 Safety
+
+- Every cell is a literal string. A value starting `=`, `+`, `-` or `@` is written with
+  a leading apostrophe, so a sheet never evaluates event text.
+- Only the 14 columns exist. Prompts, transcripts, customer records and every other
+  field on an event are never emitted.
+- `result` is truncated and scrubbed of `Bearer …`, `sk_`/`pk_`/`rk_` keys and long
+  base64-like blobs. An evidence reference must be an id or a reopen condition.
+
+### 12.5 Delivery
+
+- Batched at `batch_size`. Per-event checkpoint in `sheet_projection`, per-batch in
+  `sheet_batches`. A delivered `event_id` is never written again.
+- An **ambiguous** write (timeout after the sheet may have taken it) is reconciled by
+  `readRows` **before any retry**; only rows missing from the sheet are resent.
+- Any other failure returns `lagging`, leaves the checkpoint `pending`, and is retried
+  by a later call. Reporting lags; nothing else changes.
+
+### 12.6 Acceptance — all must hold before it is enabled
+
+| # | Expected | Proven by | Recorded result |
+|---|---|---|---|
+| 1 | Disabled by default; empty destination refused, nothing written | `disabled by default` | `disabled`; then `refused`/`NO_DESTINATION`; 0 writes, 0 rows |
+| 2 | Duplicate delivery yields one row per stable event | `duplicate delivery` | 1 row; second call `written=0, skipped=1` |
+| 3 | Late event keeps its original times; retry time recorded separately | `late events` | event `09:00:00Z` kept; first attempt `14:00:00Z`; exported `14:05:00Z`; attempts `2` |
+| 4 | Partial write / timeout reconciles before retry, no duplicate row | `partial write and timeout` | 2 distinct rows; batch `reconciled=true` |
+| 5 | Unavailable destination lags only; no sandbox state changes | `unavailable destination` | `lagging`; lane still `queued`; 0 receipts; recovery writes 1 row |
+| 6 | Eastern display is correct on both 2026 DST boundaries | `Eastern display applies DST` | 6/6 exact: `EST`/`EDT` at `03-08` and `11-01` |
+| 7 | Event text is a literal, never a formula; secrets and content redacted | `event text is written as a literal` | leading apostrophe on `=`/`+`; `sk_…` and `Bearer …` scrubbed; evidence `[redacted]` |
+| 8 | Timing is never invented | `timing is never invented` | `MISSING_EVENT_FINISH`, `NEGATIVE_ELAPSED`; 0 writes |
+
+Verification command and recorded output (2026-12-19, base revision above):
+
+```
+node --import ./test/helpers/register.mjs --test test/sheets-projection.test.js
+→ tests 8 · pass 8 · fail 0
+```
+
+### 12.7 Not bound
+
+No spreadsheet id, no Google credential, no OAuth grant, no live write, and no app,
+Production or scheduler change was made for this projection. It is code and tests on
+this private branch only.
+
+## 13. Change control for this document
 
 Bump the version and the revision line whenever the step table, a reason code, a bound
 (lease, repair ceiling, step ceiling) or a test count changes. Never cite a result that
